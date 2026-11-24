@@ -336,11 +336,14 @@ export class CargueSnpComponent {
         const detallesExistentes: any = await this.recuperarDetallesEvaluacion(this.requisitoPrograma.Id);
         const lineasValidas: { cols: string[], inscripcionPregrado: any }[] = [];
         const erroresValidacion: string[] = [];
+        const inscripcionIdsVistos = new Set<number>();
         let yaExistentes = 0;
 
         for (const linea of lineas) {
           const cols = linea.split(',');
           const codigoIcfes = cols[0].trim();
+
+          if (!/^AC\d+/.test(codigoIcfes)) continue; // skip header and non-data lines
 
           if (cols.length < 16) {
             erroresValidacion.push(`${codigoIcfes}: ${cols.length} columnas (mínimo 16)`);
@@ -348,7 +351,7 @@ export class CargueSnpComponent {
           }
 
           const colsNumericas = [10, 11, 12, 13, 14, 15];
-          const colNaN = colsNumericas.find(i => isNaN(Number(cols[i])));
+          const colNaN = colsNumericas.find(i => cols[i].trim() !== '' && isNaN(Number(cols[i].trim())));
           if (colNaN !== undefined) {
             erroresValidacion.push(`${codigoIcfes}: columna ${colNaN} no es numérica`);
             continue;
@@ -367,11 +370,13 @@ export class CargueSnpComponent {
             continue;
           }
 
-          const yaExiste = detallesExistentes.find((d: any) => d.InscripcionId == inscripcion[0].InscripcionId.Id);
-          if (yaExiste) {
+          const inscripcionId = inscripcion[0].InscripcionId.Id;
+          const yaExiste = detallesExistentes.find((d: any) => d.InscripcionId == inscripcionId);
+          if (yaExiste || inscripcionIdsVistos.has(inscripcionId)) {
             yaExistentes++;
             continue;
           }
+          inscripcionIdsVistos.add(inscripcionId);
 
           lineasValidas.push({ cols, inscripcionPregrado: inscripcion[0] });
         }
@@ -397,13 +402,13 @@ export class CargueSnpComponent {
         for (const { cols, inscripcionPregrado } of lineasValidas) {
           const icfesData = {
             areas: [
-              { PLC: cols[11] },
-              { PMA: cols[12] },
-              { PSC: cols[13] },
-              { PCN: cols[14] },
-              { PIN: cols[15] },
+              { PLC: Number(cols[11].trim()) },
+              { PMA: Number(cols[12].trim()) },
+              { PSC: Number(cols[13].trim()) },
+              { PCN: Number(cols[14].trim()) },
+              { PIN: Number(cols[15].trim()) },
             ],
-            global: cols[10],
+            global: Number(cols[10].trim()),
           };
           const detalleEvaluacionData = {
             InscripcionId: inscripcionPregrado.InscripcionId.Id,
