@@ -2825,7 +2825,8 @@
     "total": "Total global:",
     "pendientes": "Pendientes de cargue:",
     "cargados": "Cargados:",
-    "cargar": "Cargar archivo"
+    "cargar": "Cargar archivo",
+    "sin_permiso_cargar": "No tiene permiso para cargar archivos SNP."
   },
   "soporte-configuracion": {
     "orden": "Orden",

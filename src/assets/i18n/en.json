@@ -2718,7 +2718,8 @@
         "total": "Total global:",
         "pendientes": "Pending uploads:",
         "cargados": "Loaded:",
-        "cargar": "Upload file"
+        "cargar": "Upload file",
+        "sin_permiso_cargar": "You do not have permission to upload SNP files."
     },
     "soporte-configuracion": {
         "orden": "Order",
