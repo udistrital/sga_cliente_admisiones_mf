@@ -3,6 +3,7 @@
     <mat-spinner diameter="100" color="primary"></mat-spinner>
   }
 </div>
+@if (puedeConsultar) {
 <div>
   <mat-card style="margin-top: 20px;">
     <mat-card-content>
@@ -24,7 +25,7 @@
               <mat-label>
                 {{ 'evaluacionPregrado.periodo' | translate }}:
               </mat-label>
-              <mat-select [(ngModel)]="periodo" [disabled]='false' [formControl]="periodoControl">
+              <mat-select [(ngModel)]="periodo" [disabled]="loading || descargando || solicitandoCorreos" [formControl]="periodoControl">
                 <mat-option>
                   --{{ 'GLOBAL.seleccionar' | translate }}--
                 </mat-option>
@@ -38,7 +39,7 @@
           </div>
           <div class="contenedor-botones">
             <button mat-stroked-button class="boton-general btn boton-primary"
-            (click)="generarBusqueda()">{{ 'GLOBAL.buscar' | translate }}</button>
+            [disabled]="loading || !periodo" (click)="generarBusqueda()">{{ 'GLOBAL.buscar' | translate }}</button>
           </div>
         </div>
       </div>
@@ -132,7 +133,7 @@
               <mat-label>
                 {{ 'evaluacionPregrado.periodo' | translate }}:
               </mat-label>
-              <mat-select [(ngModel)]="tipoCupo" [disabled]='false' [formControl]="tipoCupoControl">
+              <mat-select [(ngModel)]="tipoCupo" [disabled]="loading || descargando || solicitandoCorreos" [formControl]="tipoCupoControl">
                 <mat-option>
                   --{{ 'GLOBAL.seleccionar' | translate }}--
                 </mat-option>
@@ -148,7 +149,7 @@
       }
       <mat-card-actions class="actions-listado">
         <div class="contenedor-botones">
-          <button mat-stroked-button class="boton-general btn boton-primary" (click)="listarAspirantes()">{{
+          <button mat-stroked-button class="boton-general btn boton-primary" [disabled]="loading || !periodo" (click)="listarAspirantes()">{{
           'admision.listar_aspirantes' | translate }}</button>
         </div>
       </mat-card-actions>
@@ -248,13 +249,13 @@
               </button>
             </div> -->
             <div class="contenedor-botones">
-              <button mat-stroked-button  (click)="descargarListadoOficializados(11)" class="boton-primary">
+              <button mat-stroked-button [disabled]="!puedeDescargar || loading || descargando" (click)="descargarListadoOficializados(11)" class="boton-primary">
                 {{ "listado-oficializados.descargar_listado" | translate }}
               </button>
               <!-- <button mat-stroked-button class="boton-primary">
               {{ "listado-oficializados.sugerir_usuarios" | translate }}
             </button> -->
-            <button mat-stroked-button class="boton-primary" (click)="solicitudCorreos()">
+            <button mat-stroked-button class="boton-primary" [disabled]="!puedeSolicitarCorreos || loading || solicitandoCorreos" (click)="solicitudCorreos()">
               {{ "listado-oficializados.solicitud_correos_institucionales" | translate }}
             </button>
           </div>
@@ -340,9 +341,9 @@
         </button>
       </div> -->
       <div class="contenedor-botones">
-        <button (click)="descargarListadoOficializados(12)" mat-stroked-button class="boton-primary">{{
+        <button [disabled]="!puedeDescargar || loading || descargando" (click)="descargarListadoOficializados(12)" mat-stroked-button class="boton-primary">{{
         "listado-oficializados.descargar_listado" | translate }}</button>
-        <button mat-stroked-button class="boton-primary">{{ "listado-oficializados.liberar_cupos" |
+        <button mat-stroked-button class="boton-primary" disabled title="Funcionalidad pendiente de implementación">{{ "listado-oficializados.liberar_cupos" |
           translate
         }}</button>
       </div>
@@ -609,3 +610,6 @@
 </mat-card-content>
 </mat-card> -->
 </div>
+} @else {
+  <p role="status">{{ 'ERROR.rol_insuficiente_titulo' | translate }}</p>
+}

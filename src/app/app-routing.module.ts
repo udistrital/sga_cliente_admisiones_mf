@@ -151,6 +151,11 @@ const rawRoutes: Routes = [
   {
     path:"listado-oficializados", 
     component: ListadoOficializadosComponent,
+    data: { 
+      configuracionAdmision: true, 
+      requiereEscritura: false, 
+      menuUrl: '/admisiones/listado-oficializados' 
+    },
   },
   {
     path:"listado-admitidos", 

@@ -7,6 +7,7 @@ import { tieneRolConsulta, tieneRolEscritura } from '../models/roles.model';
 import { PopUpManager } from '../managers/popUpManager';
 
 export const PERMISOS_CONFIGURACION = {
+  listadoOficializados: ['ver_listado_oficializados', 'ver_reporte_oficializados', 'solicitar_correos_oficializados'],
   reportes: ['ver_reportes_admision'],
   codificacion: ['ver_listado_codificacion', 'generar_codigos_admision', 'asignar_codigos_admision'],
   reporteCodificacion: ['ver_reporte_codificacion'],
