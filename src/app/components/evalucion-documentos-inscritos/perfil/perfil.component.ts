@@ -77,7 +77,7 @@ export class PerfilComponent implements OnInit, OnDestroy {
   private sectionStatus: { [key: string]: string } = {};
   private sectionTimers: { [key: string]: any } = {};
   private expansionStarted: boolean = false;
-  private readonly sectionTimeoutMs: number = 20000;
+  private readonly sectionTimeoutMs: number = 60000;
   //reduceWhenloading: number = 0.9;
   data = {
     "INSCRIPCION": {},
@@ -290,7 +290,7 @@ export class PerfilComponent implements OnInit, OnDestroy {
       this.loadingSubject.next(true);
       this.gestorDocumentalService.getManyFiles('?query=Id__in:' + idsForQuery + '&limit=' + limitQuery)
         .subscribe(r => {
-          if (r.downloadProgress) {
+          if (r && typeof r.downloadProgress === 'number' && !isNaN(r.downloadProgress)) {
             this.loadingSubject.next(true);
             const progressBar = document.getElementById("progressbar");
             if (progressBar) {
@@ -298,11 +298,14 @@ export class PerfilComponent implements OnInit, OnDestroy {
             }
             this.progressDownloadDocs = r.downloadProgress;
           } else {
+            // La respuesta final trae el listado de documentos: la descarga terminó.
+            this.progressDownloadDocs = 100;
             this.loadingSubject.next(false);
           }
         }, e => {
           this.loadingSubject.next(false);
           this.progressDownloadDocs = 0;
+          this.triggeredDownload = false;
         });
     }
   }
@@ -314,6 +317,13 @@ export class PerfilComponent implements OnInit, OnDestroy {
     document.body.appendChild(download);
     download.click();
     document.body.removeChild(download);
+  }
+
+  isLoadingSections(): boolean {
+    return this.selectedTags.some((tag: string) => {
+      const status = this.sectionStatus[tag];
+      return status !== 'completed' && status !== 'failed';
+    });
   }
 
   private startExpansion() {
