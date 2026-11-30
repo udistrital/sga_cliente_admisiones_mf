@@ -77,7 +77,7 @@ export class PerfilComponent implements OnInit, OnDestroy {
   private sectionStatus: { [key: string]: string } = {};
   private sectionTimers: { [key: string]: any } = {};
   private expansionStarted: boolean = false;
-  private readonly sectionTimeoutMs: number = 20000;
+  private readonly sectionTimeoutMs: number = 60000;
   //reduceWhenloading: number = 0.9;
   data = {
     "INSCRIPCION": {},
@@ -105,7 +105,8 @@ export class PerfilComponent implements OnInit, OnDestroy {
     private inscripcionesMidService: InscripcionMidService,
     private gestorDocumentalService: NewNuxeoService,
     private inscripcionService: InscripcionService,) {
-    this.translate.onLangChange.subscribe((event: LangChangeEvent) => {
+    this.translate.onLangChange.subscribe({
+      next: (event: LangChangeEvent) => {},
     });
     this.loadingSubject.next(true);
   }
@@ -128,8 +129,10 @@ export class PerfilComponent implements OnInit, OnDestroy {
           return timer(5000).pipe(tap(() => this.loading = false)); // Espera 5 segundos antes de emitir false
         }
       })
-    ).subscribe(value => {
-      this.loading = value;
+    ).subscribe({
+      next: (value) => {
+        this.loading = value;
+      },
     });
     this.zipManagerService.limpiarArchivos();
     this.canUpdateDocument = <string>(sessionStorage.getItem('IdEstadoInscripcion') || "").toUpperCase() === "INSCRITO CON OBSERVACIÓN";
@@ -211,19 +214,25 @@ export class PerfilComponent implements OnInit, OnDestroy {
 
   changeToInscritoAgain() {
     this.inscripcionService.get('inscripcion/' + this.info_inscripcion_id)
-      .subscribe((resG: any) => {
-        resG.EstadoInscripcionId.Id = 5; // id inscrito.
-        resG.TerceroId = this.info_persona_id;
-        this.inscripcionesMidService.post('inscripciones/actualizar-inscripcion', resG)
-          .subscribe(res => {
-            sessionStorage.setItem('IdEstadoInscripcion', "");
-            this.editar("", 'salir_preinscripcion');
-            this.popUpManager.showSuccessAlert(this.translate.instant('inscripcion.cambio_estado_ok'));
-          }, err => {
-            this.popUpManager.showErrorAlert(this.translate.instant('inscripcion.fallo_carga_mensaje'));
-          })
-      }, err => {
-        this.popUpManager.showErrorAlert(this.translate.instant('inscripcion.fallo_carga_mensaje'));
+      .subscribe({
+        next: (resG: any) => {
+          resG.EstadoInscripcionId.Id = 5; // id inscrito.
+          resG.TerceroId = this.info_persona_id;
+          this.inscripcionesMidService.post('inscripciones/actualizar-inscripcion', resG)
+            .subscribe({
+              next: (res) => {
+                sessionStorage.setItem('IdEstadoInscripcion', "");
+                this.editar("", 'salir_preinscripcion');
+                this.popUpManager.showSuccessAlert(this.translate.instant('inscripcion.cambio_estado_ok'));
+              },
+              error: (err) => {
+                this.popUpManager.showErrorAlert(this.translate.instant('inscripcion.fallo_carga_mensaje'));
+              }
+            });
+        },
+        error: (err) => {
+          this.popUpManager.showErrorAlert(this.translate.instant('inscripcion.fallo_carga_mensaje'));
+        }
       });
   }
 
@@ -262,19 +271,19 @@ export class PerfilComponent implements OnInit, OnDestroy {
     })
     this.data.DOCUMENTACION = documentacionOrganizada;
 
-    this.inscripcionesMidService.post('recibos/comprobante-inscripcion', this.data).subscribe(
-      (response: any) => {
+    this.inscripcionesMidService.post('recibos/comprobante-inscripcion', this.data).subscribe({
+      next: (response: any) => {
         this.loadingSubject.next(false);
         const dataComprobante = new Uint8Array(atob(response['Data']).split('').map((char: any) => char.charCodeAt(0)));
         let comprobante_generado = window.URL.createObjectURL(new Blob([dataComprobante], { type: 'application/pdf' }));
         let nombre: any = sessionStorage.getItem('nameFolder');
         this.guardar_archivo(comprobante_generado, nombre, ".pdf");
       },
-      error => {
+      error: (error) => {
         this.loadingSubject.next(false);
         this.popUpManager.showErrorToast(this.translate.instant('inscripcion.fallo_carga_mensaje'));
       },
-    );
+    });
   }
 
   descargar_archivos() {
@@ -289,20 +298,26 @@ export class PerfilComponent implements OnInit, OnDestroy {
       });
       this.loadingSubject.next(true);
       this.gestorDocumentalService.getManyFiles('?query=Id__in:' + idsForQuery + '&limit=' + limitQuery)
-        .subscribe(r => {
-          if (r.downloadProgress) {
-            this.loadingSubject.next(true);
-            const progressBar = document.getElementById("progressbar");
-            if (progressBar) {
-              progressBar.scrollIntoView({ behavior: 'smooth' });
+        .subscribe({
+          next: (r) => {
+            if (r && typeof r.downloadProgress === 'number' && !isNaN(r.downloadProgress)) {
+              this.loadingSubject.next(true);
+              const progressBar = document.getElementById("progressbar");
+              if (progressBar) {
+                progressBar.scrollIntoView({ behavior: 'smooth' });
+              }
+              this.progressDownloadDocs = r.downloadProgress;
+            } else {
+              // La respuesta final trae el listado de documentos: la descarga terminó.
+              this.progressDownloadDocs = 100;
+              this.loadingSubject.next(false);
             }
-            this.progressDownloadDocs = r.downloadProgress;
-          } else {
+          },
+          error: (e) => {
             this.loadingSubject.next(false);
+            this.progressDownloadDocs = 0;
+            this.triggeredDownload = false;
           }
-        }, e => {
-          this.loadingSubject.next(false);
-          this.progressDownloadDocs = 0;
         });
     }
   }
@@ -314,6 +329,13 @@ export class PerfilComponent implements OnInit, OnDestroy {
     document.body.appendChild(download);
     download.click();
     document.body.removeChild(download);
+  }
+
+  isLoadingSections(): boolean {
+    return this.selectedTags.some((tag: string) => {
+      const status = this.sectionStatus[tag];
+      return status !== 'completed' && status !== 'failed';
+    });
   }
 
   private startExpansion() {
