@@ -193,27 +193,18 @@ export class CargueSnpComponent {
     if (requisitoPrograma.length > 0 && typeof requisitoPrograma[0] === 'object' && requisitoPrograma[0] !== null && Object.keys(requisitoPrograma[0]).length > 0) {
       this.requisitoPrograma = requisitoPrograma[0];
       this.detallesEvaluacion = await this.recuperarDetallesEvaluacion(this.requisitoPrograma.Id);
-      const LOTE = 5;
       let count = 0;
       let omitidos = 0;
-      for (let i = 0; i < this.inscripciones.length; i += LOTE) {
-        const lote = this.inscripciones.slice(i, i + LOTE);
-        const resultados = await Promise.allSettled(
-          lote.map((inscripcion: any) =>
-            Promise.allSettled([
-              this.buscarInscripcionPregrado(inscripcion.Id),
-              this.consultarTercero(inscripcion.PersonaId),
-            ]).then(([icfesRes, personaRes]) => ({ inscripcion, icfesRes, personaRes }))
-          )
-        );
-        for (const resultado of resultados) {
-          if (resultado.status === 'rejected') { omitidos++; continue; }
-          const { inscripcion, icfesRes, personaRes } = resultado.value;
-          if (icfesRes.status === 'rejected') { omitidos++; continue; }
-          const infoIcfes: any = icfesRes.value;
-          if (!infoIcfes || infoIcfes.length === 0 || Object.keys(infoIcfes[0]).length === 0) continue;
-          if (personaRes.status === 'rejected') { omitidos++; continue; }
-          const persona: any = personaRes.value;
+      for (const inscripcion of this.inscripciones) {
+        const infoIcfes: any = await this.buscarInscripcionPregrado(inscripcion.Id);
+        if (Object.keys(infoIcfes[0]).length > 0) {
+          let persona: any;
+          try {
+            persona = await this.consultarTercero(inscripcion.PersonaId);
+          } catch {
+            omitidos++;
+            continue;
+          }
           count += 1;
           const detalle = this.detallesEvaluacion.find((item: any) => item.InscripcionId === inscripcion.Id);
           if (detalle) {
@@ -356,8 +347,6 @@ export class CargueSnpComponent {
         const inscripcionIdsVistos = new Set<number>();
         let yaExistentes = 0;
 
-        // Paso 1: validaciones síncronas — recolectar candidatos sin llamadas de red
-        const candidatos: { cols: string[], codigoIcfes: string }[] = [];
         for (const linea of lineas) {
           const cols = linea.split(',');
           const codigoIcfes = cols[0].trim();
@@ -376,41 +365,28 @@ export class CargueSnpComponent {
             continue;
           }
 
-          candidatos.push({ cols, codigoIcfes });
-        }
-
-        // Paso 2: consultas al servicio en lotes paralelos
-        const LOTE_VAL = 5;
-        for (let i = 0; i < candidatos.length; i += LOTE_VAL) {
-          const lote = candidatos.slice(i, i + LOTE_VAL);
-          const resultados = await Promise.allSettled(
-            lote.map(c => this.buscarInscripcionPregradoByCodigo(c.codigoIcfes))
-          );
-          for (let j = 0; j < lote.length; j++) {
-            const { cols, codigoIcfes } = lote[j];
-            const resultado = resultados[j];
-
-            if (resultado.status === 'rejected') {
-              erroresValidacion.push(`${codigoIcfes}: error al consultar el servicio`);
-              continue;
-            }
-
-            const inscripcion: any = resultado.value;
-            if (!inscripcion || inscripcion.length === 0 || Object.keys(inscripcion[0]).length === 0) {
-              erroresValidacion.push(`${codigoIcfes}: código ICFES no encontrado`);
-              continue;
-            }
-
-            const inscripcionId = inscripcion[0].InscripcionId.Id;
-            const yaExiste = detallesExistentes.find((d: any) => d.InscripcionId == inscripcionId);
-            if (yaExiste || inscripcionIdsVistos.has(inscripcionId)) {
-              yaExistentes++;
-              continue;
-            }
-            inscripcionIdsVistos.add(inscripcionId);
-
-            lineasValidas.push({ cols, inscripcionPregrado: inscripcion[0] });
+          let inscripcion: any;
+          try {
+            inscripcion = await this.buscarInscripcionPregradoByCodigo(codigoIcfes);
+          } catch {
+            erroresValidacion.push(`${codigoIcfes}: error al consultar el servicio`);
+            continue;
           }
+
+          if (!inscripcion || inscripcion.length === 0 || Object.keys(inscripcion[0]).length === 0) {
+            erroresValidacion.push(`${codigoIcfes}: código ICFES no encontrado`);
+            continue;
+          }
+
+          const inscripcionId = inscripcion[0].InscripcionId.Id;
+          const yaExiste = detallesExistentes.find((d: any) => d.InscripcionId == inscripcionId);
+          if (yaExiste || inscripcionIdsVistos.has(inscripcionId)) {
+            yaExistentes++;
+            continue;
+          }
+          inscripcionIdsVistos.add(inscripcionId);
+
+          lineasValidas.push({ cols, inscripcionPregrado: inscripcion[0] });
         }
 
         if (erroresValidacion.length > 0) {
