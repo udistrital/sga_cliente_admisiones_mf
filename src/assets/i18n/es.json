@@ -2832,6 +2832,7 @@
     "error_servicio": "Se produjo un error al comunicarse con el servidor. Intente más tarde.",
     "omitidos_titulo": "Tabla incompleta",
     "omitidos_aviso": "No se pudo obtener la información de {{omitidos}} aspirante(s). Se omitieron de la tabla.",
+    "errores_adicionales": "… y {{resto}} error(es) más.",
     "estado": "Estado"
   },
   "soporte-configuracion": {

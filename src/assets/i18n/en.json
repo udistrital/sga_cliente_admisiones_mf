@@ -2725,6 +2725,7 @@
         "error_servicio": "An error occurred while communicating with the server. Please try later.",
         "omitidos_titulo": "Incomplete table",
         "omitidos_aviso": "Could not retrieve information for {{omitidos}} applicant(s). They were excluded from the table.",
+        "errores_adicionales": "… and {{resto}} more error(s).",
         "estado": "Status"
     },
     "soporte-configuracion": {
