@@ -11,7 +11,7 @@ import { EvaluacionInscripcionService } from 'src/app/services/evaluacion_inscri
 import { MatSort } from '@angular/material/sort';
 import { MatPaginator } from '@angular/material/paginator';
 import { ProyectoAcademicoService } from 'src/app/services/proyecto_academico.service';
-import { TercerosService } from 'src/app/services/terceros.service';
+import { TerceroMidService } from 'src/app/services/sga_tercero_mid.service';
 import { getRolesUsuario } from 'src/utils/auth.util';
 import { PermisosUtils } from 'src/utils/role-permissions';
 
@@ -87,7 +87,7 @@ export class CargueSnpComponent {
     private evaluacionInscripcionService: EvaluacionInscripcionService,
     private projectService: ProyectoAcademicoService,
     private popUpManager: PopUpManager,
-    private tercerosService: TercerosService,
+    private terceroMidService: TerceroMidService,
     private permisosUtils: PermisosUtils,
   ) {
     this.translate.onLangChange.subscribe((event: LangChangeEvent) => {
@@ -194,11 +194,18 @@ export class CargueSnpComponent {
       this.requisitoPrograma = requisitoPrograma[0];
       this.detallesEvaluacion = await this.recuperarDetallesEvaluacion(this.requisitoPrograma.Id);
       let count = 0;
+      let omitidos = 0;
       for (const inscripcion of this.inscripciones) {
         const infoIcfes: any = await this.buscarInscripcionPregrado(inscripcion.Id);
         if (Object.keys(infoIcfes[0]).length > 0) {
+          let persona: any;
+          try {
+            persona = await this.consultarTercero(inscripcion.PersonaId);
+          } catch {
+            omitidos++;
+            continue;
+          }
           count += 1;
-          const persona: any = await this.consultarTercero(inscripcion.PersonaId);
           const detalle = this.detallesEvaluacion.find((item: any) => item.InscripcionId === inscripcion.Id);
 
           if (detalle) {
@@ -213,10 +220,10 @@ export class CargueSnpComponent {
             inscripcion_pregrado_id: infoIcfes[0].Id,
             numeral: count,
             num_doc_icfes: infoIcfes[0].NumeroIdentificacionIcfes,
-            num_doc_actual: persona.NumeroIdentificacion,
-            nombre_completo: persona.NombreCompleto,
-            telefono: persona.Telefono,
-            correo: persona.UsuarioWSO2,
+            num_doc_actual: persona.Data.NumeroIdentificacion,
+            nombre_completo: persona.Data.NombreCompleto,
+            telefono: persona.Data.Telefono,
+            correo: persona.Data.UsuarioWSO2,
             cod_proyecto: inscripcion.ProgramaAcademicoId,
             snp: infoIcfes[0].CodigoIcfes,
             estado_carga: detalle ? true : false,
@@ -230,6 +237,12 @@ export class CargueSnpComponent {
       this.dataSource = new MatTableDataSource<any>(this.inscritosData);
       this.dataSource.paginator = this.paginator;
       this.dataSource.sort = this.sort;
+      if (omitidos > 0) {
+        this.popUpManager.showAlert(
+          this.translate.instant('cargue_snp.omitidos_titulo'),
+          this.translate.instant('cargue_snp.omitidos_aviso', { omitidos })
+        );
+      }
       stepper.next();
     } else {
       this.popUpManager.showAlert(this.translate.instant('admision.titulo_programa_sin_requisitos'), this.translate.instant('admision.programa_sin_requisitos'));
@@ -277,14 +290,12 @@ export class CargueSnpComponent {
 
   consultarTercero(personaId: any) {
     return new Promise((resolve, reject) => {
-      this.tercerosService.get('personas/' + personaId)
+      this.terceroMidService.get('personas/' + personaId)
         .subscribe((res: any) => {
           resolve(res);
         },
           (error: any) => {
-            this.loading = false;
-            this.popUpManager.showErrorAlert(this.translate.instant('admision.tercero_error'));
-            reject([]);
+            reject(error);
           });
     });
   }
