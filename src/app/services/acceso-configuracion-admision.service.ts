@@ -7,6 +7,7 @@ import { tieneRolConsulta, tieneRolEscritura } from '../models/roles.model';
 import { PopUpManager } from '../managers/popUpManager';
 
 export const PERMISOS_CONFIGURACION = {
+  evaluacionAspirantes: ['ver_evaluacion_aspirantes', 'guardar_evaluacion_aspirantes', 'calcular_nota_aspirantes'],
   listadoOficializados: ['ver_listado_oficializados', 'ver_reporte_oficializados', 'solicitar_correos_oficializados'],
   reportes: ['ver_reportes_admision'],
   codificacion: ['ver_listado_codificacion', 'generar_codigos_admision', 'asignar_codigos_admision'],
@@ -54,7 +55,9 @@ export class AccesoConfiguracionAdmisionService {
       // No reutilizar permisos si cambia la sesión mientras permanece abierta la pantalla.
       const mismaSesion = localStorage.getItem('user') === usuarioConsulta && roles.length === rolesConsulta.length && roles.every(rol => rolesConsulta.includes(rol));
       return !!getToken() && mismaSesion && permisos[opcion] === true
-        && (opcion.startsWith('ver_') ? tieneRolConsulta(roles) : tieneRolEscritura(roles));
+        && (opcion.startsWith('ver_') ? tieneRolConsulta(roles) : tieneRolEscritura(roles)
+          // El coordinador evalúa aspirantes; esto no habilita escritura en otros módulos.
+          || (roles.includes('COORDINADOR') && ['guardar_evaluacion_aspirantes', 'calcular_nota_aspirantes'].includes(opcion)));
     };
     return {
       permite,

@@ -1,4 +1,6 @@
-import { Component, OnInit, ViewChild } from "@angular/core";
+import { Component, OnInit, ViewChild, inject } from "@angular/core";
+import { finalize } from 'rxjs';
+import { AccesoConfiguracionAdmisionService, PERMISOS_CONFIGURACION } from 'src/app/services/acceso-configuracion-admision.service';
 import { Input, Output, EventEmitter } from "@angular/core";
 import { TranslateService, LangChangeEvent } from "@ngx-translate/core";
 import { UserService } from "src/app/services/users.service";
@@ -38,6 +40,12 @@ import { SeleccionPrograma } from 'src/app/models/proyecto_academico/filtros-pro
     standalone: false
 })
 export class EvaluacionAspirantesComponent implements OnInit {
+  readonly acceso = inject(AccesoConfiguracionAdmisionService).crear(PERMISOS_CONFIGURACION.evaluacionAspirantes);
+  get puedeConsultar(): boolean { return this.acceso.permite('ver_evaluacion_aspirantes'); }
+  get puedeEvaluar(): boolean { return this.puedeConsultar && this.acceso.permite('guardar_evaluacion_aspirantes'); }
+  get puedeCalcular(): boolean { return this.puedeConsultar && this.acceso.permite('calcular_nota_aspirantes'); }
+  guardandoEvaluacion = false;
+  calculandoEvaluacion = false;
   toasterService: any;
 
   @Input("criterios_select")
@@ -232,6 +240,7 @@ export class EvaluacionAspirantesComponent implements OnInit {
   programaInicial = Number(window.localStorage.getItem('IdProyecto')) || null;
 
   seleccionarPrograma(seleccion: SeleccionPrograma) {
+    if (!this.puedeConsultar || this.guardandoEvaluacion || this.calculandoEvaluacion) return;
     this.seleccionFiltros = seleccion;
     this.revisionFiltros++;
     this.loading = false;
@@ -524,6 +533,7 @@ export class EvaluacionAspirantesComponent implements OnInit {
   }
 
   loadCriterios() {
+    if (!this.puedeConsultar) return;
     const revision = this.revisionFiltros;
     this.evaluacionService
       .get(
@@ -534,7 +544,7 @@ export class EvaluacionAspirantesComponent implements OnInit {
       )
       .subscribe(
         (response: any) => {
-          if (revision !== this.revisionFiltros) { return; }
+          if (revision !== this.revisionFiltros || !this.puedeConsultar) { return; }
           if (response[0].Id !== undefined && response[0] !== "{}") {
             this.criterios = <any>response;
             this.criterios = this.criterios.filter(
@@ -662,6 +672,7 @@ export class EvaluacionAspirantesComponent implements OnInit {
   }
 
   onEditConfirm(rowIndex: number, row: any): void {
+    if (!this.puedeEvaluar || this.guardandoEvaluacion) return;
     const rowFormGroup = this.rows.at(rowIndex) as FormGroup;
     if (rowFormGroup.invalid) {
       const mensajeAlerta = `Por favor, complete los campos requeridos en la fila ${
@@ -716,7 +727,7 @@ export class EvaluacionAspirantesComponent implements OnInit {
     };
 
     // Llamar a guardarEvaluacion con el objeto Evaluacion
-    this.guardarEvaluacion(Evaluacion);
+    void this.guardarEvaluacion(Evaluacion).catch(() => {});
   }
 
   devolverdatasourceButtonsTable() {
@@ -724,10 +735,19 @@ export class EvaluacionAspirantesComponent implements OnInit {
   }
 
   async guardarEvaluacion(Evaluacion: any) {
+    if (!this.acceso.validar('ver_evaluacion_aspirantes') || !this.acceso.validar('guardar_evaluacion_aspirantes')
+      || this.guardandoEvaluacion || this.calculandoEvaluacion) return;
+    const revision = this.revisionFiltros;
+    if (!this.proyectos_selected || !this.periodo?.Id
+      || Number(Evaluacion.ProgramaId) !== Number(this.proyectos_selected)
+      || Number(Evaluacion.PeriodoId) !== Number(this.periodo.Id)) return;
+    this.guardandoEvaluacion = true;
     return new Promise((resolve, reject) => {
       // Puedes eliminar las validaciones adicionales si ya las haces en el formulario
-      this.sgaMidAdmisiones.post("admision/evaluacion", Evaluacion).subscribe(
+      this.sgaMidAdmisiones.post("admision/evaluacion", Evaluacion)
+        .pipe(finalize(() => { this.guardandoEvaluacion = false; })).subscribe(
         (response: any) => {
+          if (!this.puedeEvaluar || revision !== this.revisionFiltros) { resolve(''); return; }
           if (response.Status === 200) {
             this.criterio_selected.forEach((criterio) => {
               if (criterio.Id === Evaluacion.CriterioId) {
@@ -757,18 +777,33 @@ export class EvaluacionAspirantesComponent implements OnInit {
   }
 
   async calcularEvaluacion() {
+    if (!this.acceso.validar('ver_evaluacion_aspirantes') || !this.acceso.validar('calcular_nota_aspirantes')
+      || this.guardandoEvaluacion || this.calculandoEvaluacion || !this.periodo?.Id || !this.proyectos_selected) return;
+    const revision = this.revisionFiltros;
+    this.calculandoEvaluacion = true;
     const Evaluacion: any = {};
     Evaluacion.IdPersona = <Array<any>>[];
     Evaluacion.IdPeriodo = this.periodo.Id;
     Evaluacion.IdPrograma = this.proyectos_selected;
     this.ngOnChanges();
-    await this.loadAspirantes();
+    try {
+      await this.loadAspirantes();
+    } catch {
+      this.calculandoEvaluacion = false;
+      return;
+    }
+    if (!this.puedeCalcular || revision !== this.revisionFiltros) {
+      this.calculandoEvaluacion = false;
+      return;
+    }
     for (let i = 0; i < this.Aspirantes.length; i++) {
       Evaluacion.IdPersona[i] = { Id: this.Aspirantes[i].Id };
     }
 
-    this.sgaMidAdmisiones.put("admision/calcular_nota", Evaluacion).subscribe(
+    this.sgaMidAdmisiones.put("admision/calcular_nota", Evaluacion)
+      .pipe(finalize(() => { this.calculandoEvaluacion = false; })).subscribe(
       (response: any) => {
+        if (!this.puedeCalcular || revision !== this.revisionFiltros) return;
         if (response.Status === 200) {
           this.popUpManager.showSuccessAlert(
             this.translate.instant("admision.calculo_exito")
@@ -802,6 +837,8 @@ export class EvaluacionAspirantesComponent implements OnInit {
   }
 
   async perfil_editar(event: any) {
+    if (!this.acceso.validar('ver_evaluacion_aspirantes') || !this.acceso.validar('guardar_evaluacion_aspirantes')
+      || this.guardandoEvaluacion || this.calculandoEvaluacion || this.loading) return;
     this.tableReady = false;
     this.loading = true;
     this.save = true;
@@ -825,6 +862,8 @@ export class EvaluacionAspirantesComponent implements OnInit {
   }
 
   async loadAspirantes() {
+    if (!this.puedeConsultar) return;
+    const revision = this.revisionFiltros;
     return new Promise((resolve, reject) => {
       this.sgaMidAdmisiones
         .get(
@@ -836,6 +875,7 @@ export class EvaluacionAspirantesComponent implements OnInit {
         )
         .subscribe(
           (response: any) => {
+            if (!this.puedeConsultar || revision !== this.revisionFiltros) { resolve([]); return; }
             if (response.Success == true && response.Status == 200) {
               this.Aspirantes = response.Data;
               this.cantidad_aspirantes = this.Aspirantes.length;
@@ -857,6 +897,8 @@ export class EvaluacionAspirantesComponent implements OnInit {
               this.dataSourceTable.data = this.Aspirantes;
 
               resolve(this.Aspirantes);
+            } else {
+              reject(response);
             }
           },
           (error: HttpErrorResponse) => {
@@ -873,6 +915,8 @@ export class EvaluacionAspirantesComponent implements OnInit {
   }
 
   async loadInfo(IdCriterio: number) {
+    if (!this.puedeConsultar) return;
+    const revision = this.revisionFiltros;
     this.datavalor = [];
     return new Promise((resolve, reject) => {
       this.sgaMidAdmisiones
@@ -886,6 +930,7 @@ export class EvaluacionAspirantesComponent implements OnInit {
         )
         .subscribe(
           async (response: any) => {
+            if (!this.puedeConsultar || revision !== this.revisionFiltros) { resolve([]); return; }
             if (response.Status === 200) {
               const data = <Array<any>>response.Data;
               if (data !== null) {

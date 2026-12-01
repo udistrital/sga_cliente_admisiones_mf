@@ -2,6 +2,7 @@ import { HttpClient } from '@angular/common/http';
 import { Component, OnInit, Input } from '@angular/core';
 import { TranslateService } from '@ngx-translate/core';
 import { SgaAdmisionesMid } from 'src/app/services/sga_admisiones_mid.service';
+import { AccesoConfiguracionAdmision, ACCESO_CONFIGURACION_DENEGADO } from 'src/app/services/acceso-configuracion-admision.service';
 
 @Component({
     selector: 'tabla-criterios-estudiantes',
@@ -10,6 +11,8 @@ import { SgaAdmisionesMid } from 'src/app/services/sga_admisiones_mid.service';
     standalone: false
 })
 export class TablaCriteriosEstudiantesComponent implements OnInit {
+  @Input() acceso: AccesoConfiguracionAdmision = ACCESO_CONFIGURACION_DENEGADO;
+  private revisionConsulta = 0;
   @Input() key: number = 0;
   @Input() periodo: number | null = null;
   @Input() proyecto: number | null = null;
@@ -40,7 +43,11 @@ export class TablaCriteriosEstudiantesComponent implements OnInit {
   }
 
   fetchData(): void {
-    if (!this.periodo || !this.proyecto) {
+    const revision = ++this.revisionConsulta;
+    if (!this.acceso.permite('ver_evaluacion_aspirantes') || !this.periodo || !this.proyecto) {
+      this.evaluaciones = [];
+      this.criterios = [];
+      this.isLoading = false;
       return;
     }
 
@@ -51,6 +58,7 @@ export class TablaCriteriosEstudiantesComponent implements OnInit {
     const endPoint = `admision/aspirantes/evaluados?id_periodo=${this.periodo}&id_proyecto=${this.proyecto}&id_nivel=2`;
     this.sgaAdmisionesMid.get(endPoint).subscribe(
       (response: any) => {
+        if (revision !== this.revisionConsulta || !this.acceso.permite('ver_evaluacion_aspirantes')) return;
         if (response.Success && response.Data) {
           this.criterios = response.Data.criterios;
           this.evaluaciones = response.Data.evaluaciones;
@@ -61,6 +69,7 @@ export class TablaCriteriosEstudiantesComponent implements OnInit {
         this.isLoading = false;
       },
       (error:any) => {
+        if (revision !== this.revisionConsulta || !this.acceso.permite('ver_evaluacion_aspirantes')) return;
         this.isError = true;
         this.errorMessage = this.translate.instant('admision.error_cargar_datos', { error: error.message });
         this.isLoading = false;

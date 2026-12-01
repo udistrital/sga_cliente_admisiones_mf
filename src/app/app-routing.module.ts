@@ -77,7 +77,8 @@ const rawRoutes: Routes = [
   },
   {
    path:"evaluacion-aspirantes", 
-    component: EvaluacionAspirantesComponent
+    component: EvaluacionAspirantesComponent,
+    data: { configuracionAdmision: true, requiereEscritura: false, menuUrl: '/admisiones/evaluacion-aspirantes' },
   },
     {
     path:"evaluacion-aspirantes-pregrado", 
