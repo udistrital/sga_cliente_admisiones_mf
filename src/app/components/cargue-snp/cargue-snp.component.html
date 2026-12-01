@@ -156,11 +156,18 @@
             </div>
 
             @if (puedeCargarSnp) {
-              <div class="button-container" style="display: flex; justify-content: center;">
-                <div class="button-stepper">
-                  <button mat-stroked-button class="boton-general btn boton-primary" (click)="manejarEntradaArchivos()">{{ 'cargue_snp.cargar' | translate }}</button>
+              @if (requisitoPrograma && inscritosData.length > 0) {
+                <div class="button-container" style="display: flex; justify-content: center;">
+                  <div class="button-stepper">
+                    <button mat-stroked-button class="boton-general btn boton-primary" (click)="manejarEntradaArchivos()">{{ 'cargue_snp.cargar' | translate }}</button>
+                  </div>
                 </div>
-              </div>
+              } @else {
+                <div class="alert warning margin-y">
+                  <mat-icon class="icon">info</mat-icon>
+                  <span>{{ 'cargue_snp.consultar_primero' | translate }}</span>
+                </div>
+              }
             }
             @if (permisosListos && !puedeCargarSnp) {
               <div class="alert warning margin-y">

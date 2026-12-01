@@ -2719,7 +2719,10 @@
         "pendientes": "Pending uploads:",
         "cargados": "Loaded:",
         "cargar": "Upload file",
-        "sin_permiso_cargar": "You do not have permission to upload SNP files."
+        "sin_permiso_cargar": "You do not have permission to upload SNP files.",
+        "consultar_primero": "You must search first before uploading the file.",
+        "error_estado": "Could not process the file. Verify the queried data and try again.",
+        "error_servicio": "An error occurred while communicating with the server. Please try later."
     },
     "soporte-configuracion": {
         "orden": "Order",

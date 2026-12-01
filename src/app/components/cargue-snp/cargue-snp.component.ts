@@ -183,6 +183,7 @@ export class CargueSnpComponent {
     this.inscripciones = [];
     this.detallesEvaluacion = [];
     this.inscritosData = [];
+    this.requisitoPrograma = null;
     this.inscritosCargados = 0;
     this.inscritosPendientes = 0;
     this.totalInscritos = 0;
@@ -441,8 +442,14 @@ export class CargueSnpComponent {
           );
         }
 
-      } catch {
-        this.popUpManager.showErrorAlert(this.translate.instant('admision.error'));
+      } catch (err) {
+        if (Array.isArray(err)) {
+          // recuperarDetallesEvaluacion ya mostró su propio popup — no duplicar
+        } else if (err instanceof TypeError || err instanceof ReferenceError) {
+          this.popUpManager.showErrorAlert(this.translate.instant('cargue_snp.error_estado'));
+        } else {
+          this.popUpManager.showErrorAlert(this.translate.instant('cargue_snp.error_servicio'));
+        }
       } finally {
         this.loading = false;
       }

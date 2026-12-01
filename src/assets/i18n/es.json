@@ -2826,7 +2826,10 @@
     "pendientes": "Pendientes de cargue:",
     "cargados": "Cargados:",
     "cargar": "Cargar archivo",
-    "sin_permiso_cargar": "No tiene permiso para cargar archivos SNP."
+    "sin_permiso_cargar": "No tiene permiso para cargar archivos SNP.",
+    "consultar_primero": "Debe realizar primero la consulta para poder cargar el archivo.",
+    "error_estado": "No se pudo procesar el archivo. Verifique los datos consultados e intente de nuevo.",
+    "error_servicio": "Se produjo un error al comunicarse con el servidor. Intente más tarde."
   },
   "soporte-configuracion": {
     "orden": "Orden",
