@@ -141,7 +141,7 @@
 
                 <!-- Acciones Column -->
                 <ng-container matColumnDef="Acciones">
-                  <th mat-header-cell *matHeaderCellDef mat-sort-header class="border-right">{{ 'listado_pregrado.acciones' | translate }}</th>
+                  <th mat-header-cell *matHeaderCellDef mat-sort-header class="border-right">{{ 'cargue_snp.estado' | translate }}</th>
                   <td mat-cell *matCellDef="let row" class="border-right ">
                     <mat-icon class="icon-ok" *ngIf="row.estado_carga">done</mat-icon>
                     <mat-icon class="icon-bad"*ngIf="!row.estado_carga">close</mat-icon>

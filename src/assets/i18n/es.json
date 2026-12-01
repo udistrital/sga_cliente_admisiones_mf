@@ -2831,7 +2831,8 @@
     "error_estado": "No se pudo procesar el archivo. Verifique los datos consultados e intente de nuevo.",
     "error_servicio": "Se produjo un error al comunicarse con el servidor. Intente más tarde.",
     "omitidos_titulo": "Tabla incompleta",
-    "omitidos_aviso": "No se pudo obtener la información de {{omitidos}} aspirante(s). Se omitieron de la tabla."
+    "omitidos_aviso": "No se pudo obtener la información de {{omitidos}} aspirante(s). Se omitieron de la tabla.",
+    "estado": "Estado"
   },
   "soporte-configuracion": {
     "orden": "Orden",

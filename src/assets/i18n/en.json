@@ -2724,7 +2724,8 @@
         "error_estado": "Could not process the file. Verify the queried data and try again.",
         "error_servicio": "An error occurred while communicating with the server. Please try later.",
         "omitidos_titulo": "Incomplete table",
-        "omitidos_aviso": "Could not retrieve information for {{omitidos}} applicant(s). They were excluded from the table."
+        "omitidos_aviso": "Could not retrieve information for {{omitidos}} applicant(s). They were excluded from the table.",
+        "estado": "Status"
     },
     "soporte-configuracion": {
         "orden": "Order",
