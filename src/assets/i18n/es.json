@@ -1684,6 +1684,10 @@
     "error_tipo_inscripcion": "Ocurrio un error al recuperar los tipos de inscripción",
     "titulo_programa_sin_requisitos": "Programa académico sin requisitos",
     "programa_sin_requisitos": "No se encontraron requisitos de evaluación para este programa académico",
+    "titulo_archivo_invalido": "Archivo con errores",
+    "archivo_sin_lineas": "El archivo está vacío o no contiene líneas válidas.",
+    "carga_snp_exito": "Cargue finalizado: {{guardados}} registro(s) guardado(s), {{omitidos}} ya existía(n).",
+    "carga_snp_error_parcial": "Error al guardar. Se registraron {{guardados}} de {{total}} antes del fallo.",
     "ver_subcriterios": "Ver subcriterios",
     "error_porcentaje_invalido": "Los porcentajes no son válidos porque no suman el 100%.",
     "crear_subcriterio": "Crear subcriterio",
@@ -2821,7 +2825,15 @@
     "total": "Total global:",
     "pendientes": "Pendientes de cargue:",
     "cargados": "Cargados:",
-    "cargar": "Cargar archivo"
+    "cargar": "Cargar archivo",
+    "sin_permiso_cargar": "No tiene permiso para cargar archivos SNP.",
+    "consultar_primero": "Debe realizar primero la consulta para poder cargar el archivo.",
+    "error_estado": "No se pudo procesar el archivo. Verifique los datos consultados e intente de nuevo.",
+    "error_servicio": "Se produjo un error al comunicarse con el servidor. Intente más tarde.",
+    "omitidos_titulo": "Tabla incompleta",
+    "omitidos_aviso": "No se pudo obtener la información de {{omitidos}} aspirante(s). Se omitieron de la tabla.",
+    "errores_adicionales": "… y {{resto}} error(es) más.",
+    "estado": "Estado"
   },
   "soporte-configuracion": {
     "orden": "Orden",

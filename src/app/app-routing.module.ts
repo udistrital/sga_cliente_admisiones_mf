@@ -141,8 +141,11 @@ const rawRoutes: Routes = [
     },
   },
   {
-    path:"snp", 
+    path: 'snp',
     component: CargueSnpComponent,
+    data: {
+      menuUrl: '/admisiones/snp',
+    },
   },
   {
     path:"listados-oficializados", 

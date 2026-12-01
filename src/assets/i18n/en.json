@@ -1645,6 +1645,10 @@
         "error_tipo_inscripcion": "An error occurred while retrieving registration types",
         "titulo_programa_sin_requisitos": "Academic program without requirements",
         "programa_sin_requisitos": "No assessment requirements found for this academic program",
+        "titulo_archivo_invalido": "File with errors",
+        "archivo_sin_lineas": "The file is empty or contains no valid lines.",
+        "carga_snp_exito": "Upload complete: {{guardados}} record(s) saved, {{omitidos}} already existed.",
+        "carga_snp_error_parcial": "Error while saving. {{guardados}} of {{total}} records were saved before the failure.",
         "titulo_aspirantes_no_encontrados": "No applicants found",
         "aspirantes_oficializados_no_encontrados": "No official candidates found",
         "aspirantes_no_oficializados_no_encontrados": "No unofficial candidates were found",
@@ -2714,7 +2718,15 @@
         "total": "Total global:",
         "pendientes": "Pending uploads:",
         "cargados": "Loaded:",
-        "cargar": "Upload file"
+        "cargar": "Upload file",
+        "sin_permiso_cargar": "You do not have permission to upload SNP files.",
+        "consultar_primero": "You must search first before uploading the file.",
+        "error_estado": "Could not process the file. Verify the queried data and try again.",
+        "error_servicio": "An error occurred while communicating with the server. Please try later.",
+        "omitidos_titulo": "Incomplete table",
+        "omitidos_aviso": "Could not retrieve information for {{omitidos}} applicant(s). They were excluded from the table.",
+        "errores_adicionales": "… and {{resto}} more error(s).",
+        "estado": "Status"
     },
     "soporte-configuracion": {
         "orden": "Order",
