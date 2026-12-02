@@ -11,6 +11,9 @@
     </mat-card-content>
   </mat-card>
 
+  <!-- Alerta de suites de inscripción sin configurar (SGAv2 #941) -->
+  <app-alerta-suite-pendiente [periodo]="periodo" [programaId]="proyectos_selected?.Id ?? null"></app-alerta-suite-pendiente>
+
   @if (loading) {
     <div class="alert warning margin-y">
       <mat-icon class="icon">hourglass_top</mat-icon>
