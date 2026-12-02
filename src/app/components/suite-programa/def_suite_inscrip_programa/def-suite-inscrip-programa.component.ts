@@ -142,6 +142,11 @@ export class DefSuiteInscripProgramaComponent implements OnInit {
     return valor !== null && Number.isFinite(numero) && numero > 0 ? numero : null;
   }
 
+  /** Periodo vigente como objeto (con Nombre) para la alerta de suite pendiente. */
+  get periodoSeleccionado(): any {
+    return (this.periodos || []).find(p => Number(p.Id) === Number(this.periodo)) ?? null;
+  }
+
   cargarPeriodo(){
     return new Promise((resolve, reject) => {
       this.parametrosService.get('periodo?query=CodigoAbreviacion:PA&sortby=InicioVigencia,Id&order=desc,desc&limit=0')

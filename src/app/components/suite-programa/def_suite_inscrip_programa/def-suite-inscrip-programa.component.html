@@ -1,6 +1,8 @@
 <main>
   <h2>{{ "admision.definicion_suite_inscripcion_programa" | translate }}</h2>
 
+  <app-alerta-suite-pendiente [periodo]="periodoSeleccionado" [programaId]="proyecto ?? null"></app-alerta-suite-pendiente>
+
   <!-- FORMULARIO -->
   <section>
     <app-filtros-programa [periodos]="periodos" [periodoInicial]="periodo" [programaInicial]="programaInicial" [nivelesPermitidos]="['POS']"
