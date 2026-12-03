@@ -1,5 +1,6 @@
 import { HttpErrorResponse } from '@angular/common/http';
 import { Component, OnInit } from '@angular/core';
+import { ActivatedRoute } from '@angular/router';
 import { LangChangeEvent, TranslateService } from '@ngx-translate/core';
 import { InscripcionService } from 'src/app/services/inscripcion.service';
 import { ParametrosService } from 'src/app/services/parametros.service';
@@ -13,6 +14,7 @@ import { SgaAdmisionesMid } from 'src/app/services/sga_admisiones_mid.service';
 import { FormControl, Validators } from '@angular/forms';
 import { DependenciasVinculacionTercero } from 'src/app/models/admision/dependencia_vinculacion_tercero';
 import { RespFormat } from 'src/app/models/respuesta/response-format';
+import { clasificarSuite, esSuiteNoEncontrada } from 'src/app/utils/suite-inscripcion.util';
 
 import { SeleccionPrograma } from 'src/app/models/proyecto_academico/filtros-programa.models';
 
@@ -44,11 +46,17 @@ export class DefSuiteInscripProgramaComponent implements OnInit {
   nivelControl = new FormControl({ value: null, disabled: true }, [Validators.required]);
   facultadControl = new FormControl({ value: null, disabled: true }, [Validators.required]);
   proyectoControl = new FormControl({ value: null, disabled: true }, [Validators.required]);
-  tipoInscripControl = new FormControl({ value: null, disabled: true }, [Validators.required]);
+  tipoInscripControl = new FormControl<number | null>({ value: null, disabled: true }, [Validators.required]);
 
   tagsObject:any = undefined;
   nuevaSuite: boolean = false;
-  respuestaTagsOriginal: any; 
+  respuestaTagsOriginal: any;
+
+  // Precarga desde la alerta de suite pendiente:
+  // /admisiones/suite-programa?periodo=&programa=&tipoInscripcion=
+  programaInicial: number | null = null;
+  private tipoInscripcionInicial: number | null = null;
+  private periodoInicialQuery: number | null = null;
 
   constructor(
     private translate: TranslateService,
@@ -60,6 +68,7 @@ export class DefSuiteInscripProgramaComponent implements OnInit {
     private sgaMidAdmisiones: SgaAdmisionesMid,
     private autenticationService: ImplicitAutenticationService,
     private oikosService: OikosService,
+    private route: ActivatedRoute,
   ) {
     this.translate.onLangChange.subscribe((event: LangChangeEvent) => {
 
@@ -68,6 +77,7 @@ export class DefSuiteInscripProgramaComponent implements OnInit {
 
   async ngOnInit() {
     this.tagsObject = {...TAGS_INSCRIPCION_PROGRAMA};
+    this.leerParametrosUrl();
     try {
       this.loading = true;
       await this.cargarPeriodo();
@@ -97,7 +107,44 @@ export class DefSuiteInscripProgramaComponent implements OnInit {
     this.tiposInscripFiltered = (this.tiposInscrip || []).filter(t => t.NivelId === this.nivel);
     this.proyectoControl.setValue(this.proyecto, { emitEvent: false });
     this.updateNextSelectAvailability();
-    if (seleccion.programa) { this.onProyectoChange(); }
+    if (seleccion.programa) {
+      this.onProyectoChange();
+      this.aplicarTipoInscripcionInicial();
+    }
+  }
+
+  /**
+   * Aplica una única vez el tipo de inscripción recibido por URL (desde la
+   * alerta de suite pendiente). Un cambio manual posterior no lo reimpone.
+   */
+  private aplicarTipoInscripcionInicial() {
+    const tipo = this.tipoInscripcionInicial;
+    this.tipoInscripcionInicial = null;
+    if (!tipo) { return; }
+    const existe = (this.tiposInscripFiltered || []).some(t => Number(t.Id) === tipo);
+    if (!existe) {
+      console.warn('[DefSuite] El tipo de inscripción de la URL no aplica para el programa seleccionado', tipo);
+      return;
+    }
+    this.tipoInscripControl.setValue(tipo, { emitEvent: false });
+    this.onTipoInscripChange();
+  }
+
+  private leerParametrosUrl() {
+    const params = this.route.snapshot.queryParamMap;
+    this.periodoInicialQuery = this.numeroOPermitido(params.get('periodo'));
+    this.programaInicial = this.numeroOPermitido(params.get('programa'));
+    this.tipoInscripcionInicial = this.numeroOPermitido(params.get('tipoInscripcion'));
+  }
+
+  private numeroOPermitido(valor: string | null): number | null {
+    const numero = Number(valor);
+    return valor !== null && Number.isFinite(numero) && numero > 0 ? numero : null;
+  }
+
+  /** Periodo vigente como objeto (con Nombre) para la alerta de suite pendiente. */
+  get periodoSeleccionado(): any {
+    return (this.periodos || []).find(p => Number(p.Id) === Number(this.periodo)) ?? null;
   }
 
   cargarPeriodo(){
@@ -105,8 +152,14 @@ export class DefSuiteInscripProgramaComponent implements OnInit {
       this.parametrosService.get('periodo?query=CodigoAbreviacion:PA&sortby=InicioVigencia,Id&order=desc,desc&limit=0')
         .subscribe((response: any) => {
           if (response != null && response.Status == '200') {
-            this.periodo = response.Data.find((p:any) => p.Activo).Id;
             this.periodos = response.Data;
+            // Periodo final en una sola asignación: el de la URL si es válido,
+            // si no el activo. Evita que el filtro restaure el programa con el
+            // periodo activo y quede marcado como restaurado antes de tiempo.
+            const solicitado = this.periodoInicialQuery
+              ? this.periodos.find((p:any) => Number(p.Id) === this.periodoInicialQuery)
+              : undefined;
+            this.periodo = solicitado ? solicitado.Id : response.Data.find((p:any) => p.Activo).Id;
             resolve(this.periodos);
           } else {
             reject({Periodo: "Bad answer"});
@@ -381,11 +434,9 @@ export class DefSuiteInscripProgramaComponent implements OnInit {
       this.sgaMidAdmisiones.get('admision/suite?periodo_id='+this.periodo+'&dependencia_id='+this.proyecto+'&tipo_inscripcion_id='+this.tipoInscrip)
         .subscribe((response: any) => {
           if (revision !== this.revisionFiltros) { return; }
-          if (response && response.Success && response.Status === 200 && Array.isArray(response.Data) 
-            && response.Data.length > 0 && response.Data[0] &&
-            Object.keys(response.Data[0]).length > 0
-          ) {
-            const suite = response.Data[0];
+          const estado = clasificarSuite(response);
+          if (estado === 'configurada') {
+            const suite = (Array.isArray(response) ? response : response.Data)[0];
             this.nuevaSuite = false;
             this.tagsObject = JSON.parse(suite.ListaTags);
             const tagsCompletos: any = {...TAGS_INSCRIPCION_PROGRAMA};
@@ -396,18 +447,32 @@ export class DefSuiteInscripProgramaComponent implements OnInit {
               }
             }
             this.configurarTagsFijos();
-            
+
             this.respuestaTagsOriginal = suite;
             this.loading = false;
-          } else {
+          } else if (estado === 'faltante') {
             this.loading = false;
             this.popUpManager.showAlert(this.translate.instant('admision.definicion_suite_inscripcion_programa'), this.translate.instant('admision.no_tiene_suite'));
             this.nuevaSuite = true;
             this.tagsObject = {...TAGS_INSCRIPCION_PROGRAMA};
+          } else {
+            this.loading = false;
+            console.error('[DefSuite] Respuesta no reconocida al consultar la suite', response);
+            this.popUpManager.showErrorToast(this.translate.instant('ERROR.general'));
           }
         },
         (error: HttpErrorResponse) => {
+          if (revision !== this.revisionFiltros) { return; }
           this.loading = false;
+          // El MID responde 404 cuando el CRUD no devuelve filas: es el mismo
+          // caso de "suite no configurada", no un error.
+          if (esSuiteNoEncontrada(error)) {
+            this.popUpManager.showAlert(this.translate.instant('admision.definicion_suite_inscripcion_programa'), this.translate.instant('admision.no_tiene_suite'));
+            this.nuevaSuite = true;
+            this.tagsObject = {...TAGS_INSCRIPCION_PROGRAMA};
+            return;
+          }
+          console.error('[DefSuite] Error al consultar la suite', error);
           this.popUpManager.showErrorToast(this.translate.instant('ERROR.general'));
         });
     }

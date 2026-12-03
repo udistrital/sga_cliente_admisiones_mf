@@ -2,6 +2,8 @@
   <mat-card-content>
     <h2>{{ "documento_proyecto.titulo" | translate }}</h2>
 
+    <app-alerta-suite-pendiente [periodo]="periodo" [programaId]="proyectos_selected"></app-alerta-suite-pendiente>
+
     <section class="margin-y">
       <div class="form-grid2">
         <app-filtros-programa [periodos]="periodos" [periodoInicial]="periodo" [nivelesPermitidos]="['POS']"
