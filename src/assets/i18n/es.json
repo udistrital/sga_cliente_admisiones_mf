@@ -1660,6 +1660,7 @@
     "info_lista_proyecto_activos": "Seleccione el período académico (el período actual activo está seleccionado por defecto), seguido por el nivel, para acceder a la lista de proyectos activos en el período seleccionado y a la lista de aspirantes de cada proyecto en el período específicado.",
     "buscar_en_toda_la_tabla": "Buscar en toda la tabla",
     "facultades_error": "Error cargando las facultades",
+    "facultades_no_data": "No se encontraron facultades con proyectos de pregrado disponibles para su usuario.",
     "periodo_error": "Error cargando los periodos",
     "inscripciones_error": "Error buscando los aspirantes inscritos",
     "legalizacion_error": "Error obteniendo los datos de legalización del aspirante",

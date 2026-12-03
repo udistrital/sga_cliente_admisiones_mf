@@ -12,6 +12,8 @@ import { AccesoConfiguracionAdmision, ACCESO_CONFIGURACION_DENEGADO } from 'src/
 })
 export class TablaCriteriosEstudiantesComponent implements OnInit {
   @Input() acceso: AccesoConfiguracionAdmision = ACCESO_CONFIGURACION_DENEGADO;
+  @Input() permisoConsulta = 'ver_evaluacion_aspirantes';
+  @Input() nivel = 2;
   private revisionConsulta = 0;
   @Input() key: number = 0;
   @Input() periodo: number | null = null;
@@ -44,7 +46,7 @@ export class TablaCriteriosEstudiantesComponent implements OnInit {
 
   fetchData(): void {
     const revision = ++this.revisionConsulta;
-    if (!this.acceso.permite('ver_evaluacion_aspirantes') || !this.periodo || !this.proyecto) {
+    if (!this.acceso.permite(this.permisoConsulta) || !this.periodo || !this.proyecto) {
       this.evaluaciones = [];
       this.criterios = [];
       this.isLoading = false;
@@ -55,10 +57,10 @@ export class TablaCriteriosEstudiantesComponent implements OnInit {
     this.isError = false;
     this.errorMessage = '';
 
-    const endPoint = `admision/aspirantes/evaluados?id_periodo=${this.periodo}&id_proyecto=${this.proyecto}&id_nivel=2`;
+    const endPoint = `admision/aspirantes/evaluados?id_periodo=${this.periodo}&id_proyecto=${this.proyecto}&id_nivel=${this.nivel}`;
     this.sgaAdmisionesMid.get(endPoint).subscribe(
       (response: any) => {
-        if (revision !== this.revisionConsulta || !this.acceso.permite('ver_evaluacion_aspirantes')) return;
+        if (revision !== this.revisionConsulta || !this.acceso.permite(this.permisoConsulta)) return;
         if (response.Success && response.Data) {
           this.criterios = response.Data.criterios;
           this.evaluaciones = response.Data.evaluaciones;
@@ -69,7 +71,7 @@ export class TablaCriteriosEstudiantesComponent implements OnInit {
         this.isLoading = false;
       },
       (error:any) => {
-        if (revision !== this.revisionConsulta || !this.acceso.permite('ver_evaluacion_aspirantes')) return;
+        if (revision !== this.revisionConsulta || !this.acceso.permite(this.permisoConsulta)) return;
         this.isError = true;
         this.errorMessage = this.translate.instant('admision.error_cargar_datos', { error: error.message });
         this.isLoading = false;

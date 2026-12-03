@@ -11,7 +11,7 @@
             <!-- FORMULARIO DE SELECTS -->
             <section>
               <fieldset [disabled]="guardandoEvaluacion || calculandoEvaluacion" style="border: 0; padding: 0; min-width: 0;">
-              <app-filtros-programa [periodos]="periodos" [periodoInicial]="periodo" [nivelesPermitidos]="['POS']"
+              <app-filtros-programa [periodos]="periodos" [periodoInicial]="periodo" [nivelesPermitidos]="nivelesPermitidos"
                 [seleccionActual]="seleccionFiltros" [programaInicial]="programaInicial"
               (seleccion)="seleccionarPrograma($event)"></app-filtros-programa>
               </fieldset>
@@ -111,6 +111,8 @@
                 @if (periodo && proyectos_selected) {
                   <tabla-criterios-estudiantes
                     [acceso]="acceso"
+                    [permisoConsulta]="permisoConsulta"
+                    [nivel]="nivelEvaluacion"
                     [periodo]="periodo.Id"
                     [proyecto]="proyectos_selected"
                     [key]="key"

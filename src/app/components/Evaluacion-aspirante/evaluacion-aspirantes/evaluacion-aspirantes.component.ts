@@ -1,5 +1,6 @@
 import { Component, OnInit, ViewChild, inject } from "@angular/core";
 import { finalize } from 'rxjs';
+import { ActivatedRoute } from '@angular/router';
 import { AccesoConfiguracionAdmisionService, PERMISOS_CONFIGURACION } from 'src/app/services/acceso-configuracion-admision.service';
 import { Input, Output, EventEmitter } from "@angular/core";
 import { TranslateService, LangChangeEvent } from "@ngx-translate/core";
@@ -40,10 +41,17 @@ import { SeleccionPrograma } from 'src/app/models/proyecto_academico/filtros-pro
     standalone: false
 })
 export class EvaluacionAspirantesComponent implements OnInit {
-  readonly acceso = inject(AccesoConfiguracionAdmisionService).crear(PERMISOS_CONFIGURACION.evaluacionAspirantes);
-  get puedeConsultar(): boolean { return this.acceso.permite('ver_evaluacion_aspirantes'); }
-  get puedeEvaluar(): boolean { return this.puedeConsultar && this.acceso.permite('guardar_evaluacion_aspirantes'); }
-  get puedeCalcular(): boolean { return this.puedeConsultar && this.acceso.permite('calcular_nota_aspirantes'); }
+  readonly esPregrado = inject(ActivatedRoute).snapshot.data['evaluacionPregrado'] === true;
+  readonly nivelesPermitidos = this.esPregrado ? ['PRE'] : ['POS'];
+  readonly nivelEvaluacion = this.esPregrado ? 1 : 2;
+  readonly permisoConsulta = this.esPregrado ? 'ver_evaluacion_aspirantes_pregrado' : 'ver_evaluacion_aspirantes';
+  readonly permisoGuardar = this.esPregrado ? 'guardar_evaluacion_aspirantes_pregrado' : 'guardar_evaluacion_aspirantes';
+  readonly permisoCalcular = this.esPregrado ? 'calcular_nota_aspirantes_pregrado' : 'calcular_nota_aspirantes';
+  readonly acceso = inject(AccesoConfiguracionAdmisionService).crear(
+    this.esPregrado ? PERMISOS_CONFIGURACION.evaluacionPregrado : PERMISOS_CONFIGURACION.evaluacionAspirantes);
+  get puedeConsultar(): boolean { return this.acceso.permite(this.permisoConsulta); }
+  get puedeEvaluar(): boolean { return this.puedeConsultar && this.acceso.permite(this.permisoGuardar); }
+  get puedeCalcular(): boolean { return this.puedeConsultar && this.acceso.permite(this.permisoCalcular); }
   guardandoEvaluacion = false;
   calculandoEvaluacion = false;
   toasterService: any;
@@ -340,7 +348,7 @@ export class EvaluacionAspirantesComponent implements OnInit {
     this.updateNextSelectAvailability();
 
     if (this.proyectos_selected) {
-      this.consultarPeriodosDoctorado(this.proyectos_selected);
+      if (!this.esPregrado) this.consultarPeriodosDoctorado(this.proyectos_selected);
       this.loadCriterios();
     }
   }
@@ -351,7 +359,7 @@ export class EvaluacionAspirantesComponent implements OnInit {
   }
 
   loadLevel() {
-    this.projectService.get("nivel_formacion?query=codigoAbreviacion:POS&limit=0").subscribe(
+    this.projectService.get("nivel_formacion?query=codigoAbreviacion:" + this.nivelesPermitidos[0] + "&limit=0").subscribe(
       (response: any) => {
         if (response !== null || response !== undefined) {
           this.nivel_load = <any>response;
@@ -735,7 +743,7 @@ export class EvaluacionAspirantesComponent implements OnInit {
   }
 
   async guardarEvaluacion(Evaluacion: any) {
-    if (!this.acceso.validar('ver_evaluacion_aspirantes') || !this.acceso.validar('guardar_evaluacion_aspirantes')
+    if (!this.acceso.validar(this.permisoConsulta) || !this.acceso.validar(this.permisoGuardar)
       || this.guardandoEvaluacion || this.calculandoEvaluacion) return;
     const revision = this.revisionFiltros;
     if (!this.proyectos_selected || !this.periodo?.Id
@@ -777,7 +785,7 @@ export class EvaluacionAspirantesComponent implements OnInit {
   }
 
   async calcularEvaluacion() {
-    if (!this.acceso.validar('ver_evaluacion_aspirantes') || !this.acceso.validar('calcular_nota_aspirantes')
+    if (!this.acceso.validar(this.permisoConsulta) || !this.acceso.validar(this.permisoCalcular)
       || this.guardandoEvaluacion || this.calculandoEvaluacion || !this.periodo?.Id || !this.proyectos_selected) return;
     const revision = this.revisionFiltros;
     this.calculandoEvaluacion = true;
@@ -837,7 +845,7 @@ export class EvaluacionAspirantesComponent implements OnInit {
   }
 
   async perfil_editar(event: any) {
-    if (!this.acceso.validar('ver_evaluacion_aspirantes') || !this.acceso.validar('guardar_evaluacion_aspirantes')
+    if (!this.acceso.validar(this.permisoConsulta) || !this.acceso.validar(this.permisoGuardar)
       || this.guardandoEvaluacion || this.calculandoEvaluacion || this.loading) return;
     this.tableReady = false;
     this.loading = true;
