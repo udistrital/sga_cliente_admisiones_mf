@@ -2,6 +2,8 @@
   <mat-card-content>
     <h2>{{ "admision.cupos_proyectos" | translate }}</h2>
 
+    <app-alerta-suite-pendiente [periodo]="periodo" [programaId]="$any(proyectos_selected)?.Id ?? null"></app-alerta-suite-pendiente>
+
     <!-- SELECTS -->
     <div class="form-grid2 margin-y">
       <app-filtros-programa [periodos]="periodos" [periodoInicial]="periodo" [nivelesPermitidos]="['POS']"

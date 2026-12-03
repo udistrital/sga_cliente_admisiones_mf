@@ -3,6 +3,8 @@
     <div class="col-12">
       <h2>{{ "admision.inscripcion" | translate }}</h2>
 
+      <app-alerta-suite-pendiente [periodo]="periodo" [programaId]="proyectos_selected"></app-alerta-suite-pendiente>
+
       <!-- FORMULARIO -->
       @if (showProfile) {
         <div class="margin-y">
