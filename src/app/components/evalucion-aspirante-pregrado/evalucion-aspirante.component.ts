@@ -1,5 +1,8 @@
 import { Router } from '@angular/router';
-import { Component, ViewChild } from '@angular/core';
+import { Component, ViewChild, inject } from '@angular/core';
+import { finalize } from 'rxjs';
+import { FiltrosProgramaService, nivelPrograma } from 'src/app/services/filtros-programa.service';
+import { AccesoConfiguracionAdmisionService, PERMISOS_CONFIGURACION } from 'src/app/services/acceso-configuracion-admision.service';
 import { TranslateService } from '@ngx-translate/core';
 import { FormControl, Validators } from '@angular/forms';
 import { HttpErrorResponse } from '@angular/common/http';
@@ -28,6 +31,16 @@ import { TercerosService } from 'src/app/services/terceros.service';
 
 
 export class EvalucionAspirantePregradoComponent {
+  private readonly filtrosPrograma = inject(FiltrosProgramaService);
+  readonly acceso = inject(AccesoConfiguracionAdmisionService).crear(PERMISOS_CONFIGURACION.evaluacionPregrado);
+  get puedeConsultar(): boolean { return this.acceso.permite('ver_evaluacion_aspirantes_pregrado'); }
+  get puedeDescargar(): boolean { return this.puedeConsultar && this.acceso.permite('ver_reporte_evaluacion_pregrado'); }
+  get puedeRevisarDocumentos(): boolean { return this.puedeConsultar && this.acceso.permite('ver_documentos_evaluacion_pregrado'); }
+  get periodoId(): number { return Number(this.periodo?.Id ?? this.periodo) || 0; }
+  descargando = false;
+  actualizandoPuntaje = false;
+  get puedeEvaluar(): boolean { return this.puedeConsultar && this.acceso.permite('guardar_evaluacion_aspirantes_pregrado'); }
+  get puedeFiltrar(): boolean { return this.puedeConsultar && this.acceso.permite('filtrar_aspirantes_puntaje_minimo'); }
   @ViewChild('paginator1') paginator1!: MatPaginator;
   @ViewChild(MatSort) sort1!: MatSort;
   @ViewChild('paginator2') paginator2!: MatPaginator;
@@ -84,52 +97,55 @@ export class EvalucionAspirantePregradoComponent {
 
   async ngOnInit() {
     this.loading = true;
-    await this.cargarProyectosPregrado();
-    await this.cargarFacultades();
-    this.loading = false;
+    try {
+      await this.cargarProyectosPregrado();
+      await this.cargarFacultades();
+    } catch (error) {
+      this.popUpManager.showErrorAlert(this.translate.instant('admision.facultades_error'));
+    } finally {
+      this.loading = false;
+    }
   }
 
   cargarFacultades() {
     return new Promise((resolve, reject) => {
       this.sgaMidAdmisiones.get('admision/facultad/inscritos')
         .subscribe((res: any) => {
-          if (res.data) {
-            this.facultades = res.data;
+          const datos = res?.Data ?? res?.data;
+          if (res?.Success === false || (res?.Status != null && Number(res.Status) !== 200) || !Array.isArray(datos)) {
+            reject(new Error('Respuesta inválida al consultar facultades'));
+            return;
+          }
+            const permitidos = new Set((this.proyectosPregrado || []).map(p => Number(p.Id)));
+            this.facultades = datos.map((facultad: any) => ({
+              ...facultad,
+              ProyectosAcademicos: (Array.isArray(facultad.ProyectosAcademicos) ? facultad.ProyectosAcademicos : []).filter((p: any) => permitidos.has(Number(p.ProyectoAcademicoId))),
+            })).filter((facultad: any) => facultad.ProyectosAcademicos.length > 0);
             this.datasourceFacultades = new MatTableDataSource<any>(this.facultades);
             this.datasourceFacultades.paginator = this.paginator1;
             this.datasourceFacultades.sort = this.sort1;
-          } else {
-            this.popUpManager.showErrorAlert(this.translate.instant('admision.facultades_no_data'));
-            this.loading = false;
+          if (this.facultades.length === 0) {
+            this.popUpManager.showAlert(this.translate.instant('GLOBAL.info'), this.translate.instant('admision.facultades_no_data'));
           }
           resolve(res)
         },
           (error: any) => {
-            this.popUpManager.showErrorAlert(this.translate.instant('admision.facultades_error'));
-            this.loading = false;
-            console.error(error);
-            reject([]);
+            reject(error);
           });
     });
   }
 
-  cargarProyectosPregrado() {
-    return new Promise((resolve, reject) => {
-      this.projectService.get('proyecto_academico_institucion?query=Activo:true,NivelFormacionId:1&sortby=Id&order=asc&limit=0')
-        .subscribe((res: any) => {
-          this.proyectosPregrado = res;
-          resolve(res)
-        },
-          (error: any) => {
-            this.popUpManager.showErrorAlert(this.translate.instant('legalizacion_admision.facultades_error'));
-            this.loading = false;
-            console.error(error);
-            reject([]);
-          });
-    });
+  async cargarProyectosPregrado() {
+    const { programas } = await this.filtrosPrograma.cargar();
+    this.proyectosPregrado = programas.filter(p => Number(nivelPrograma(p)?.Id) === 1);
+  }
+
+  private proyectoPermitido(id: number): boolean {
+    return this.proyectosPregrado?.some(p => Number(p.Id) === Number(id)) === true;
   }
 
   cargarProyectosCurriculares(data: any) {
+    if (!this.acceso.validar('ver_evaluacion_aspirantes_pregrado') || this.loading || this.actualizandoPuntaje) return;
     this.loading = true;
     this.viewCurriculares = false;
     this.viewVariables = false;
@@ -189,6 +205,8 @@ export class EvalucionAspirantePregradoComponent {
   }
 
   async filtrarAspirantesPuntajeMinimo(id: number) {
+    if (!this.acceso.validar('ver_evaluacion_aspirantes_pregrado') || !this.acceso.validar('filtrar_aspirantes_puntaje_minimo')
+      || this.loading || this.actualizandoPuntaje || !this.proyectoPermitido(id)) return;
     this.loading = true;
     this.selectedcurricular = id;
     await this.cargarPeriodo();
@@ -197,17 +215,24 @@ export class EvalucionAspirantePregradoComponent {
   }
 
   async realizarBusquedaPuntajeMinimo() {
+    if (!this.puedeFiltrar || !this.periodoId || !this.selectedcurricular || this.actualizandoPuntaje) return;
     const body = {
       proyecto: this.selectedcurricular + "",
-      periodo: this.periodo + ""
+      periodo: String(this.periodoId)
     }
-    await this.actualizarAspirantes(body)
+    try { await this.actualizarAspirantes(body); } catch { /* El método de guardado informa el error. */ }
   }
 
   actualizarAspirantes(body: any) {
+    if (!this.acceso.validar('ver_evaluacion_aspirantes_pregrado') || !this.acceso.validar('filtrar_aspirantes_puntaje_minimo')
+      || this.actualizandoPuntaje || !this.periodoId || !this.selectedcurricular
+      || !this.proyectoPermitido(this.selectedcurricular)
+      || Number(body.periodo) !== this.periodoId || Number(body.proyecto) !== this.selectedcurricular) return Promise.resolve();
+    this.actualizandoPuntaje = true;
     return new Promise((resolve, reject) => {
       this.sgaMidAdmisiones.put(`admision/puntaje-minimo`, body)
-        .subscribe((res: any) => {
+        .pipe(finalize(() => { this.actualizandoPuntaje = false; })).subscribe((res: any) => {
+          if (!this.puedeFiltrar) { resolve(res); return; }
           this.viewVariablesPuntajeMinimo = false;
           this.popUpManager.showAlert(this.translate.instant('admision.actualizacion_aspirantes_puntaje_minimo'), this.translate.instant('admision.exito_actualizar_aspirantes'))
           resolve(res)
@@ -222,6 +247,7 @@ export class EvalucionAspirantePregradoComponent {
   }
 
   async consultarproyecto(Id: number) {
+    if (!this.acceso.validar('ver_evaluacion_aspirantes_pregrado') || this.loading || this.actualizandoPuntaje || !this.proyectoPermitido(Id)) return;
     this.loading = true;
     this.viewVariables = false;
     this.viewSubcriterios = false;
@@ -235,8 +261,10 @@ export class EvalucionAspirantePregradoComponent {
   }
 
   async loadCriterios() {
+    if (!this.puedeConsultar || !this.periodoId || !this.proyectoPermitido(this.selectedcurricular)) return;
     this.loading = true;
-    const requisito: any = await this.recuperarRequisitoProgramaAcademico(this.selectedcurricular, this.periodo);
+    const requisito: any = await this.recuperarRequisitoProgramaAcademico(this.selectedcurricular, this.periodoId);
+    if (!this.puedeConsultar) { this.loading = false; return; }
     this.requisitosActuales = requisito;
 
     this.selectcriterio = false;
@@ -272,11 +300,14 @@ export class EvalucionAspirantePregradoComponent {
   }
 
   async realizarBusqueda() {
+    if (!this.acceso.validar('ver_evaluacion_aspirantes_pregrado') || this.loading || !this.periodoId || !this.proyectoPermitido(this.selectedcurricular)) return;
+    try {
     this.loading = true;
     this.viewSubcriterios = false;
     let inscritosData: any[] = [];
-    const inscripciones: any = await this.recuperarInscripciones(this.selectedcurricular, this.periodo)
+    const inscripciones: any = await this.recuperarInscripciones(this.selectedcurricular, this.periodoId)
     for (const inscripcion of inscripciones) {
+      if (!this.puedeConsultar) return;
       const persona: any = await this.consultarTercero(inscripcion.PersonaId);
       if (Array.isArray(persona) && persona.length === 0) {
         continue;
@@ -288,15 +319,22 @@ export class EvalucionAspirantePregradoComponent {
       }
       inscritosData.push(dataInscrito);
     }
+    if (!this.puedeConsultar) return;
     inscritosData = this.agregarColumnasCriterios(inscritosData)
     this.datasourcePuntajeAspirantes = new MatTableDataSource(inscritosData);
     this.datasourcePuntajeAspirantes.paginator = this.paginator3;
     this.datasourcePuntajeAspirantes.sort = this.sort3;
     this.viewSubcriterios = true;
     this.loading = false;
+    } catch (error) {
+      console.error('Error al consultar aspirantes de pregrado', error);
+    } finally {
+      this.loading = false;
+    }
   }
 
   agregarColumnasCriterios(data: any) {
+    this.columnspuntajeaspirantes = ['Credencial', 'Nombre'];
     this.requisitosActuales.forEach((element: any) => {
       this.columnspuntajeaspirantes.push(element.RequisitoId.Nombre);
     });
@@ -336,18 +374,27 @@ export class EvalucionAspirantePregradoComponent {
   }
 
   ModuleEvaluarDoucimentos() {
-    window.localStorage.setItem('IdPeriodoSelected', this.periodo);
+    if (!this.acceso.validar('ver_evaluacion_aspirantes_pregrado') || !this.acceso.validar('ver_documentos_evaluacion_pregrado')
+      || !this.periodoId || !this.selectedcurricular) return;
+    if (!this.proyectoPermitido(this.selectedcurricular)) return;
+    window.localStorage.setItem('IdPeriodoSelected', String(this.periodoId));
+    window.localStorage.setItem('IdProyecto', String(this.selectedcurricular));
     window.localStorage.setItem('Nivel', "1");
     this.router.navigate(['evaluacion-documentos-inscritos']);
   }
 
   ModuloevaluarAspirante(data: any) {
+    if (!this.acceso.validar('ver_evaluacion_aspirantes_pregrado') || !this.acceso.validar('guardar_evaluacion_aspirantes_pregrado')
+      || !this.periodoId || !this.selectedcurricular) return;
+    if (!this.proyectoPermitido(this.selectedcurricular)) return;
     const criterio: any = this.requisitosActuales.find((item: any) => item.RequisitoId.Nombre === data)
+    if (!criterio?.RequisitoId?.Id) return;
     //console.log(data, this.requisitosActuales, criterio);
     window.sessionStorage.setItem('tipo_criterio', criterio.RequisitoId.Id.toString());
-    window.localStorage.setItem('IdPeriodoSelected', this.periodo);
+    window.localStorage.setItem('IdPeriodoSelected', String(this.periodoId));
+    window.localStorage.setItem('IdProyecto', String(this.selectedcurricular));
     window.localStorage.setItem('Nivel', "1");
-    this.router.navigate(['evaluacion-aspirantes']);
+    this.router.navigate(['/evaluacion-aspirantes-pregrado/evaluar']);
 
   }
 
@@ -379,8 +426,14 @@ export class EvalucionAspirantePregradoComponent {
   }
 
   descargarExcel() {
-    this.sgaMidAdmisiones.get('reporte/inscripcion-evaluacion/id_periodo/id_proyecto?id_periodo=' + this.periodo + '&id_proyedcto=' + localStorage.getItem('IdProyecto'))
+    if (!this.acceso.validar('ver_evaluacion_aspirantes_pregrado') || !this.acceso.validar('ver_reporte_evaluacion_pregrado')
+      || this.descargando || this.loading || !this.periodoId || !this.selectedcurricular) return;
+    if (!this.proyectoPermitido(this.selectedcurricular)) return;
+    this.descargando = true;
+    this.sgaMidAdmisiones.get('reporte/inscripcion-evaluacion/id_periodo/id_proyecto?id_periodo=' + this.periodoId + '&id_proyedcto=' + this.selectedcurricular)
+      .pipe(finalize(() => { this.descargando = false; }))
       .subscribe((response: any) => {
+        if (!this.puedeDescargar) return;
         if (response.data) {
           this.loading = true;
           const base64Excel = response.data.Excel;
@@ -407,12 +460,12 @@ export class EvalucionAspirantePregradoComponent {
           this.popUpManager.showErrorAlert(this.translate.instant('evaluacionPregrado.error_descarga'));
           this.loading = false;
         }
-      }),
+      },
       (error: any) => {
         this.popUpManager.showErrorAlert(this.translate.instant('evaluacionPregrado.error_descarga'));
         console.error(error);
         this.loading = false;
-      };
+      });
   }
 
 }

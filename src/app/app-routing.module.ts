@@ -77,11 +77,18 @@ const rawRoutes: Routes = [
   },
   {
    path:"evaluacion-aspirantes", 
-    component: EvaluacionAspirantesComponent
+    component: EvaluacionAspirantesComponent,
+    data: { configuracionAdmision: true, requiereEscritura: false, menuUrl: '/admisiones/evaluacion-aspirantes' },
   },
     {
     path:"evaluacion-aspirantes-pregrado", 
-    component: EvalucionAspirantePregradoComponent
+    component: EvalucionAspirantePregradoComponent,
+    data: { configuracionAdmision: true, requiereEscritura: false, menuUrl: '/admisiones/evaluacion-aspirantes-pregrado' },
+  },
+  {
+    path: 'evaluacion-aspirantes-pregrado/evaluar',
+    component: EvaluacionAspirantesComponent,
+    data: { configuracionAdmision: true, requiereEscritura: false, evaluacionPregrado: true, menuUrl: '/admisiones/evaluacion-aspirantes-pregrado' },
   },
   {
     path:"listado-aspirantes",
