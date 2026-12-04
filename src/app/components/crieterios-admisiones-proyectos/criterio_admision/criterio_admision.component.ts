@@ -933,7 +933,7 @@ export class CriterioAdmisionComponent implements OnChanges {
             (res: any) => {
               const r = <any>res;
               if (res !== null && r.Type !== "error") {
-                if (res.length > 1) {
+                if (res.length >= 1) {
                   for (let i = 0; i < r.length; i++) {
                     let contieneId = this.dataSource.data.some(
                       (objeto) => objeto.Id === r[i].RequisitoId.Id
@@ -1001,7 +1001,7 @@ export class CriterioAdmisionComponent implements OnChanges {
                 this.proyectos_selected = proyecto.Id;
                 const r = <any>res;
                 if (res !== null && r.Type !== "error") {
-                  if (res.length > 1) {
+                  if (res.length >= 1) {
                     for (let j = 0; j < this.dataSource.data.length; j++) {
                       let existe = false;
 
