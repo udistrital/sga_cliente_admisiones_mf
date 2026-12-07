@@ -1,6 +1,7 @@
 <mat-card>
   <mat-card-content>
     <h2>{{ "admision.evaluacion_aspirantes" | translate }}</h2>
+    @if (puedeConsultar) {
 
     <!-- FORMULARIO -->
     @if (showTab) {
@@ -9,9 +10,11 @@
           <div>
             <!-- FORMULARIO DE SELECTS -->
             <section>
-              <app-filtros-programa [periodos]="periodos" [periodoInicial]="periodo" [nivelesPermitidos]="['POS']"
+              <fieldset [disabled]="guardandoEvaluacion || calculandoEvaluacion" style="border: 0; padding: 0; min-width: 0;">
+              <app-filtros-programa [periodos]="periodos" [periodoInicial]="periodo" [nivelesPermitidos]="nivelesPermitidos"
                 [seleccionActual]="seleccionFiltros" [programaInicial]="programaInicial"
               (seleccion)="seleccionarPrograma($event)"></app-filtros-programa>
+              </fieldset>
               <!-- select criterios -->
               <mat-form-field style="width: 100%">
                 <mat-label>{{ "admision.aviso_criterios" | translate }}:</mat-label>
@@ -41,7 +44,7 @@
               <div class="container">
                 @for (criterio of criterio_selected; track criterio) {
                   <div id="info_basica">
-                    @if (criterio.Nombre != 'ICFES') {
+                    @if (criterio.Nombre != 'ICFES' && puedeEvaluar) {
                       <mat-card
                         class="exp-card"
                         (click)="perfil_editar(criterio)"
@@ -62,13 +65,13 @@
               </div>
               <!--Botón de calculo de nota final-->
               <div class="text-center">
-                @if (notas) {
+                @if (notas && puedeCalcular) {
                   <button
                     mat-flat-button
                     color="accent"
                     type="button"
                     (click)="calcularEvaluacion()"
-                    [disabled]="btnCalculo"
+                    [disabled]="btnCalculo || calculandoEvaluacion || guardandoEvaluacion"
                     >
                     {{ "admision.calcular" | translate }}
                   </button>
@@ -107,6 +110,9 @@
               <section>
                 @if (periodo && proyectos_selected) {
                   <tabla-criterios-estudiantes
+                    [acceso]="acceso"
+                    [permisoConsulta]="permisoConsulta"
+                    [nivel]="nivelEvaluacion"
                     [periodo]="periodo.Id"
                     [proyecto]="proyectos_selected"
                     [key]="key"
@@ -119,7 +125,7 @@
       }
 
       <!-- SECCION DE EVALUACION DE ASPIRANTES POR CRITERIO -->
-      @if (!showTab) {
+      @if (!showTab && puedeEvaluar) {
         <section class="margin-y">
           <div class="margin-y">
             <p>
@@ -153,6 +159,7 @@
                       >
                       <br />
                       <form [formGroup]="formGroupTable">
+                        <fieldset [disabled]="guardandoEvaluacion || calculandoEvaluacion" style="border: 0; padding: 0; min-width: 0;">
                         @if (tableReady) {
                           <div class="table">
                             <!-- Relacionar con el FormArray -->
@@ -230,6 +237,8 @@
                                             aria-hidden="false"
                                             title="{{ 'admision.tooltip_guardar' | translate }}"
                                             class="boton-primary"
+                                            type="button"
+                                            [disabled]="!puedeEvaluar || guardandoEvaluacion || calculandoEvaluacion"
                                             (click)="onEditConfirm(rowIndex, row)"
                                             >
                                             <mat-icon [fontIcon]="'save'"></mat-icon>
@@ -264,12 +273,14 @@
                             ></mat-paginator>
                           </div>
                         }
+                        </fieldset>
                       </form>
                       <br /><br />
                       <button
                         mat-flat-button
                         color="primary"
                         (click)="activateTab()"
+                        [disabled]="guardandoEvaluacion || calculandoEvaluacion"
                         class="boton-primary"
                         >
                         <mat-icon fontIcon="arrow_back"></mat-icon>
@@ -277,5 +288,8 @@
                       </button>
                     </section>
                   }
+    } @else {
+      <p role="status">{{ 'ERROR.rol_insuficiente_titulo' | translate }}</p>
+    }
                 </mat-card-content>
               </mat-card>
