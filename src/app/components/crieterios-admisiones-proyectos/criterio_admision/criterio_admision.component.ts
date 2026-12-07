@@ -856,7 +856,7 @@ export class CriterioAdmisionComponent implements OnChanges {
           this.proyectos_selected +
           ",PeriodoId:" +
           this.periodo.Id +
-          ",Activo:true&limit=0"
+          "&limit=0"
         )
         .subscribe(
           (res: any) => {
@@ -865,7 +865,7 @@ export class CriterioAdmisionComponent implements OnChanges {
               if (res.length >= 1) {
                 for (let j = 0; j < this.dataSource.data.length; j++) {
                   for (let i = 0; i < res.length; i++) {
-                    if (criterio.Id == r[i].RequisitoId.Id) {
+                    if (criterio.Id == r[i].RequisitoId.Id && r[i].Activo) {
                       const requisitoPut = r[i];
 
                       const objectConcat = [{}];
@@ -927,7 +927,7 @@ export class CriterioAdmisionComponent implements OnChanges {
             this.proyectos_selected +
             ",PeriodoId:" +
             this.periodo.Id +
-            ",Activo:true&limit=0"
+            "&limit=0"
           )
           .subscribe(
             (res: any) => {
@@ -994,7 +994,7 @@ export class CriterioAdmisionComponent implements OnChanges {
               proyecto.Id +
               ",PeriodoId:" +
               this.periodo.Id +
-              ",Activo:true&limit=0"
+              "&limit=0"
             )
             .subscribe(
               (res: any) => {
