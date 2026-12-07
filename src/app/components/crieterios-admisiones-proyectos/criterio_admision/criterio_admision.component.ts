@@ -862,10 +862,10 @@ export class CriterioAdmisionComponent implements OnChanges {
           (res: any) => {
             const r = <any>res;
             if (res !== null && r.Type !== "error") {
-              if (res.length >= 1) {
+              if (res.length >= 1 && Object.keys(res[0]).length > 0) {
                 for (let j = 0; j < this.dataSource.data.length; j++) {
                   for (let i = 0; i < res.length; i++) {
-                    if (criterio.Id == r[i].RequisitoId.Id && r[i].Activo) {
+                    if (criterio.Id == r[i].RequisitoId.Id) {
                       const requisitoPut = r[i];
 
                       const objectConcat = [{}];
@@ -931,9 +931,10 @@ export class CriterioAdmisionComponent implements OnChanges {
           )
           .subscribe(
             (res: any) => {
+              try {
               const r = <any>res;
               if (res !== null && r.Type !== "error") {
-                if (res.length >= 1) {
+                if (res.length >= 1 && Object.keys(res[0]).length > 0) {
                   for (let i = 0; i < r.length; i++) {
                     let contieneId = this.dataSource.data.some(
                       (objeto) => objeto.Id === r[i].RequisitoId.Id
@@ -972,7 +973,9 @@ export class CriterioAdmisionComponent implements OnChanges {
                   }
                 }
               }
+              } finally {
               this.loading = false;
+              }
             },
             (error: HttpErrorResponse) => {
               console.error(error);
@@ -998,10 +1001,11 @@ export class CriterioAdmisionComponent implements OnChanges {
             )
             .subscribe(
               (res: any) => {
+                try {
                 this.proyectos_selected = proyecto.Id;
                 const r = <any>res;
                 if (res !== null && r.Type !== "error") {
-                  if (res.length >= 1) {
+                  if (res.length >= 1 && Object.keys(res[0]).length > 0) {
                     for (let j = 0; j < this.dataSource.data.length; j++) {
                       let existe = false;
 
@@ -1029,7 +1033,9 @@ export class CriterioAdmisionComponent implements OnChanges {
                     }
                   }
                 }
+                } finally {
                 this.loading = false;
+                }
               },
               (error: HttpErrorResponse) => {
                 console.error(error);
