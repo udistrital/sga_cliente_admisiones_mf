@@ -421,7 +421,7 @@
           class="col-md-12"
           style="column-gap: 10px; display: flex; justify-content: center"
           >
-          @if (en_revision) {
+          @if (en_revision && puedeDescargarRevision) {
             <button
               mat-flat-button
               color="accent"
@@ -430,11 +430,12 @@
               {{ "admision.descargar_zip" | translate }}
             </button>
           }
-          @if (estado_inscripcion == 'INSCRITO con Observación' && en_revision) {
+          @if (estado_inscripcion == 'INSCRITO con Observación' && en_revision && puedeNotificarRevision) {
             <button
               class="boton-primary"
               mat-flat-button
               color="accent"
+              [disabled]="notificando"
               (click)="notificar_observaciones_aspirante()"
               >
               {{ "admision.notificar_observaciones" | translate }}

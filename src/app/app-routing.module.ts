@@ -69,7 +69,8 @@ const rawRoutes: Routes = [
   },
   {
     path:"evaluacion-documentos-inscritos", 
-    component: EvaluacionDocumentosInscritosComponent
+    component: EvaluacionDocumentosInscritosComponent,
+    data: { configuracionAdmision: true, requiereEscritura: false, menuUrl: '/admisiones/evaluacion-documentos-inscritos' },
   },
   {
     path:"administracion-cuenta", 
