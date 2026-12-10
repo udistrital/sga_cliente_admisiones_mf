@@ -7,6 +7,8 @@ import { tieneRolConsulta, tieneRolEscritura } from '../models/roles.model';
 import { PopUpManager } from '../managers/popUpManager';
 
 export const PERMISOS_CONFIGURACION = {
+  evaluacionDocumentos: ['ver_evaluacion_documentos_inscritos', 'ver_zip_documentos_inscritos',
+    'guardar_revision_documentos_inscritos', 'notificar_observaciones_documentos_inscritos'],
   evaluacionPregrado: ['ver_evaluacion_aspirantes_pregrado', 'ver_reporte_evaluacion_pregrado', 'ver_documentos_evaluacion_pregrado',
     'guardar_evaluacion_aspirantes_pregrado', 'calcular_nota_aspirantes_pregrado', 'filtrar_aspirantes_puntaje_minimo'],
   evaluacionAspirantes: ['ver_evaluacion_aspirantes', 'guardar_evaluacion_aspirantes', 'calcular_nota_aspirantes'],
@@ -60,7 +62,8 @@ export class AccesoConfiguracionAdmisionService {
         && (opcion.startsWith('ver_') ? tieneRolConsulta(roles) : tieneRolEscritura(roles)
           // El coordinador evalúa aspirantes; esto no habilita escritura en otros módulos.
           || (roles.includes('COORDINADOR') && ['guardar_evaluacion_aspirantes', 'calcular_nota_aspirantes',
-            'guardar_evaluacion_aspirantes_pregrado', 'calcular_nota_aspirantes_pregrado', 'filtrar_aspirantes_puntaje_minimo'].includes(opcion)));
+            'guardar_evaluacion_aspirantes_pregrado', 'calcular_nota_aspirantes_pregrado', 'filtrar_aspirantes_puntaje_minimo',
+            'guardar_revision_documentos_inscritos', 'notificar_observaciones_documentos_inscritos'].includes(opcion)));
     };
     return {
       permite,

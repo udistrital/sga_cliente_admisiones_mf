@@ -1,3 +1,4 @@
+import { AccesoConfiguracionAdmision, ACCESO_CONFIGURACION_DENEGADO } from 'src/app/services/acceso-configuracion-admision.service';
 import { Component, OnInit, OnDestroy, Input, Output, EventEmitter, ElementRef, ViewChild } from '@angular/core';
 import { TranslateService, LangChangeEvent } from '@ngx-translate/core';
 import { PivotDocument } from '../../../../utils/pivot_document.service';
@@ -15,6 +16,14 @@ import { InscripcionMidService } from 'src/app/services/sga_inscripcion_mid.serv
     standalone: false
 })
 export class PerfilComponent implements OnInit, OnDestroy {
+  @Input() accesoRevision: AccesoConfiguracionAdmision = ACCESO_CONFIGURACION_DENEGADO;
+  @Input() notificando = false;
+  get puedeDescargarRevision(): boolean {
+    return this.accesoRevision.permite('ver_evaluacion_documentos_inscritos') && this.accesoRevision.permite('ver_zip_documentos_inscritos');
+  }
+  get puedeNotificarRevision(): boolean {
+    return this.accesoRevision.permite('ver_evaluacion_documentos_inscritos') && this.accesoRevision.permite('notificar_observaciones_documentos_inscritos');
+  }
   private onDestroy$ = new Subject<void>();
 
   info_persona_id!: number;
@@ -237,12 +246,13 @@ export class PerfilComponent implements OnInit, OnDestroy {
   }
 
   descargar_compilado_zip() {
+    if (this.en_revision && !this.puedeDescargarRevision) return;
     this.loadingSubject.next(true);
     let nombre: any = sessionStorage.getItem('nameFolder');
     nombre = nombre.toUpperCase();
     this.zipManagerService.generarZip(nombre).then((zip: any) => {
       this.loadingSubject.next(false);
-      this.guardar_archivo(zip, nombre, ".zip");
+      if (!this.en_revision || this.puedeDescargarRevision) this.guardar_archivo(zip, nombre, ".zip");
     })
   }
 
@@ -460,6 +470,7 @@ export class PerfilComponent implements OnInit, OnDestroy {
   }
 
   notificar_observaciones_aspirante() {
+    if (!this.en_revision || !this.puedeNotificarRevision || this.notificando) return;
     this.notificar_obs.emit(this.zipManagerService.listarArchivos());
   }
 

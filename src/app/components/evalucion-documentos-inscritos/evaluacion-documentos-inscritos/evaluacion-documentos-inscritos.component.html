@@ -1,3 +1,4 @@
+@if (puedeConsultar) {
 <mat-card>
   <mat-card-content style="width: 100%">
     <div class="col-12">
@@ -43,6 +44,7 @@
               mat-flat-button
               color="accent"
               type="button"
+              [disabled]="loading || !puedeConsultar"
               (click)="loadInscritos()"
               >
               <mat-icon>search</mat-icon>
@@ -161,6 +163,7 @@
                                 <button
                                   mat-icon-button
                                   title="{{ 'admision.revisar_docs' | translate }}"
+                                  [disabled]="loading || !puedeConsultar || guardandoRevision || notificando"
                                   (click)="loadPerfil({ data: row })"
                                   matTooltip="{{ 'admision.revisar_docs' | translate }}"
                                   color="accent"
@@ -193,7 +196,7 @@
 
                   @if (!showProfile) {
                     <div>
-                      <button mat-flat-button color="primary" (click)="activateTab()">
+                      <button mat-flat-button color="primary" [disabled]="guardandoRevision || notificando" (click)="activateTab()">
                         <mat-icon>arrow_back</mat-icon>
                         {{ "GLOBAL.regresar" | translate }}
                       </button>
@@ -201,6 +204,8 @@
                         <ngx-perfil
                           [SuiteTags]="tagsObject"
                           [en_revision]="true"
+                          [accesoRevision]="acceso"
+                          [notificando]="notificando || guardandoRevision"
                           [periodo_id]="periodoSeleccionadoId"
                           [periodo_nombre]="periodoSeleccionadoNombre"
                           info_persona_id="{{ info_persona_id }}"
@@ -216,3 +221,7 @@
                 </div>
               </mat-card-content>
             </mat-card>
+
+} @else {
+  <p role="status">{{ "ERROR.rol_insuficiente_titulo" | translate }}</p>
+}
