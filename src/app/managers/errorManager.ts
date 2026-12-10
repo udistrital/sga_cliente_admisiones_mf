@@ -27,11 +27,7 @@ export class HttpErrorManager {
     if(error.status === 200){
       return []
     }else {
-      return throwError(error.error/* {
-        status: error.status,
-        System: error.error.System,
-        message: 'Something bad happened; please try again later.',
-      } */);
+      return throwError(error);
     }
   };
 }

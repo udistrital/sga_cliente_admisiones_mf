@@ -3,7 +3,7 @@
     <h2>{{ "admision.criterios_proyectos" | translate }}</h2>
     @if (!(show_profile || show_icfes)) {
       <div>
-        <app-filtros-programa [periodos]="periodos" [periodoInicial]="periodo" [nivelesPermitidos]="['POS']"
+        <app-filtros-programa [periodos]="periodos" [periodoInicial]="periodo" [nivelesPermitidos]="['POS', 'PRE']"
           [seleccionActual]="seleccionFiltros"
         (seleccion)="seleccionarPrograma($event)"></app-filtros-programa>
         <!-- select criterios -->

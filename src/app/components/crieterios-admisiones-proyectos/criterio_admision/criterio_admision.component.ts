@@ -20,7 +20,6 @@ import {
 import { EvaluacionInscripcionService } from "src/app/services/evaluacion_inscripcion.service";
 import { ProyectoAcademicoService } from "src/app/services/proyecto_academico.service";
 import { PopUpManager } from "../../../managers/popUpManager";
-import { NivelFormacion } from "src/app/models/proyecto_academico/nivel_formacion";
 import { ImplicitAutenticationService } from "src/app/services/implicit_autentication.service";
 import { MatTableDataSource } from "@angular/material/table";
 import { OikosService } from "src/app/services/oikos.service";
@@ -104,7 +103,6 @@ export class CriterioAdmisionComponent implements OnChanges {
   proyectos: any;
   criterios: any;
   periodos: any = [];
-  niveles!: NivelFormacion[];
 
   show_icfes = false;
   show_profile = false;
@@ -160,7 +158,6 @@ export class CriterioAdmisionComponent implements OnChanges {
     private userService: UserService,
     private parametrosService: ParametrosService,
     private evaluacionService: EvaluacionInscripcionService,
-    private admisiones: EvaluacionInscripcionService,
     private sgaMidAdmisiones: SgaAdmisionesMid,
     private autenticationService: ImplicitAutenticationService,
     private oikosService: OikosService,
@@ -180,7 +177,6 @@ export class CriterioAdmisionComponent implements OnChanges {
     this.data = [];
     this.porcentajeTotal = 0;
     this.porcentajeSubcriterioTotal = 0;
-    this.nivel_load();
     this.loadData();
     this.loadCriterios();
     this.updateNextSelectAvailability();
@@ -246,23 +242,6 @@ export class CriterioAdmisionComponent implements OnChanges {
 
   buttonedit(row: any): void {
     row.mostrarBotones = !row.mostrarBotones;
-  }
-
-  nivel_load() {
-    this.projectService.get("nivel_formacion?limit=0").subscribe(
-      // (response: NivelFormacion[]) => {
-      (response: any) => {
-        this.niveles = response.filter(
-          (nivel: any) =>
-            nivel.Nombre == "Posgrado"
-        );
-      },
-      (error) => {
-        this.popUpManager.showErrorToast(
-          this.translate.instant("ERROR.general")
-        );
-      }
-    );
   }
 
   cargarPeriodo() {
@@ -673,7 +652,7 @@ export class CriterioAdmisionComponent implements OnChanges {
             );
             this.criterios.forEach((criterio: any) => {
               criterio["Porcentaje"] = 0;
-              this.admisiones
+              this.evaluacionService
                 .get(
                   "requisito?limit=0&query=Activo:true,RequisitoPadreId.Id:" +
                   criterio.Id
@@ -728,9 +707,6 @@ export class CriterioAdmisionComponent implements OnChanges {
         break;
       case "info_entrevista":
         this.preinscripcion = true;
-        break;
-      case "info_entrevista":
-        this.show_icfes = false;
         break;
       default:
         this.show_icfes = false;
@@ -880,13 +856,13 @@ export class CriterioAdmisionComponent implements OnChanges {
           this.proyectos_selected +
           ",PeriodoId:" +
           this.periodo.Id +
-          ",Activo:true&limit=0"
+          "&limit=0"
         )
         .subscribe(
           (res: any) => {
             const r = <any>res;
             if (res !== null && r.Type !== "error") {
-              if (res.length >= 1) {
+              if (res.length >= 1 && Object.keys(res[0]).length > 0) {
                 for (let j = 0; j < this.dataSource.data.length; j++) {
                   for (let i = 0; i < res.length; i++) {
                     if (criterio.Id == r[i].RequisitoId.Id) {
@@ -955,9 +931,10 @@ export class CriterioAdmisionComponent implements OnChanges {
           )
           .subscribe(
             (res: any) => {
+              try {
               const r = <any>res;
               if (res !== null && r.Type !== "error") {
-                if (res.length > 1) {
+                if (res.length >= 1 && Object.keys(res[0]).length > 0) {
                   for (let i = 0; i < r.length; i++) {
                     let contieneId = this.dataSource.data.some(
                       (objeto) => objeto.Id === r[i].RequisitoId.Id
@@ -996,7 +973,9 @@ export class CriterioAdmisionComponent implements OnChanges {
                   }
                 }
               }
+              } finally {
               this.loading = false;
+              }
             },
             (error: HttpErrorResponse) => {
               console.error(error);
@@ -1018,14 +997,15 @@ export class CriterioAdmisionComponent implements OnChanges {
               proyecto.Id +
               ",PeriodoId:" +
               this.periodo.Id +
-              ",Activo:true&limit=0"
+              "&limit=0"
             )
             .subscribe(
               (res: any) => {
+                try {
                 this.proyectos_selected = proyecto.Id;
                 const r = <any>res;
                 if (res !== null && r.Type !== "error") {
-                  if (res.length > 1) {
+                  if (res.length >= 1 && Object.keys(res[0]).length > 0) {
                     for (let j = 0; j < this.dataSource.data.length; j++) {
                       let existe = false;
 
@@ -1053,7 +1033,9 @@ export class CriterioAdmisionComponent implements OnChanges {
                     }
                   }
                 }
+                } finally {
                 this.loading = false;
+                }
               },
               (error: HttpErrorResponse) => {
                 console.error(error);
