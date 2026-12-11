@@ -315,12 +315,15 @@ export class EvalucionAspirantePregradoComponent {
 
       const dataInscrito: any = {
         "Credencial": 123,
-        "Nombre": persona.NombreCompleto
+        "Nombre": persona.NombreCompleto,
+        "InscripcionId": inscripcion.Id
       }
       inscritosData.push(dataInscrito);
     }
     if (!this.puedeConsultar) return;
     inscritosData = this.agregarColumnasCriterios(inscritosData)
+    await this.agregarNotasCriterios(inscritosData);
+    if (!this.puedeConsultar) return;
     this.datasourcePuntajeAspirantes = new MatTableDataSource(inscritosData);
     this.datasourcePuntajeAspirantes.paginator = this.paginator3;
     this.datasourcePuntajeAspirantes.sort = this.sort3;
@@ -344,6 +347,48 @@ export class EvalucionAspirantePregradoComponent {
       }
     }
     return data;
+  }
+
+  // Rellena cada columna de criterio con la NotaRequisito de la evaluación activa de esa inscripción.
+  // Una consulta por criterio (no por aspirante); sin evaluación la celda queda vacía y muestra el botón de evaluar.
+  async agregarNotasCriterios(data: any[]) {
+    for (const requisito of this.requisitosActuales) {
+      let evaluaciones: any[] = [];
+      try {
+        const res: any = await this.recuperarEvaluacionesActivas(requisito.Id);
+        evaluaciones = Array.isArray(res) ? res : [];
+      } catch {
+        continue;
+      }
+      const notaPorInscripcion = new Map<string, any>();
+      // la lista llega ordenada de la más reciente a la más antigua: se conserva la primera de cada inscripción
+      for (const evaluacion of evaluaciones) {
+        if (evaluacion?.InscripcionId === undefined || evaluacion?.InscripcionId === null || evaluacion.NotaRequisito === undefined) continue;
+        const clave = String(evaluacion.InscripcionId?.Id ?? evaluacion.InscripcionId);
+        if (!notaPorInscripcion.has(clave)) notaPorInscripcion.set(clave, evaluacion.NotaRequisito);
+      }
+      for (const item of data) {
+        const nota = notaPorInscripcion.get(String(item.InscripcionId));
+        if (nota !== undefined && nota !== null && !isNaN(Number(nota))) {
+          item[requisito.RequisitoId.Nombre] = String(Math.round(Number(nota) * 100) / 100);
+        }
+      }
+    }
+  }
+
+  recuperarEvaluacionesActivas(requisitoProgramaAcademicoId: any) {
+    return new Promise((resolve, reject) => {
+      this.EvalaucionInscripcionServices.get('detalle_evaluacion?query=Activo:true,RequisitoProgramaAcademicoId.Id:' + requisitoProgramaAcademicoId + '&sortby=Id&order=desc&limit=0')
+        .subscribe({
+          next: (res: any) => resolve(res),
+          error: (error: any) => {
+            // el CRUD puede responder sin cuerpo cuando no hay evaluaciones: se trata como lista vacía
+            if (error == undefined) { resolve([]); return; }
+            console.error(error);
+            reject(error);
+          },
+        });
+    });
   }
 
   //TODO: AÑADIR ESTADO DE INSCRIPCIÓN A ESTA PETICIÓN PARA QUE SE MUESTREN LOS INSCRITOS
