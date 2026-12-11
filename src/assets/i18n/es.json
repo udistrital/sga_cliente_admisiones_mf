@@ -2834,6 +2834,10 @@
     "omitidos_titulo": "Tabla incompleta",
     "omitidos_aviso": "No se pudo obtener la información de {{omitidos}} aspirante(s). Se omitieron de la tabla.",
     "errores_adicionales": "… y {{resto}} error(es) más.",
+    "progreso": "Guardando {{hechos}} de {{total}}…",
+    "cargue_con_avisos": "Cargue finalizado con avisos",
+    "sin_registrar": "{{n}} aspirante(s) enviados no fueron registrados por el servidor.",
+    "areas_sin_cruzar": "{{n}} puntaje(s) por área no se guardaron porque no se pudieron cruzar con los subcriterios configurados del programa ({{detalle}}).",
     "estado": "Estado"
   },
   "soporte-configuracion": {

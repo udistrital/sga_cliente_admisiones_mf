@@ -12,6 +12,7 @@ import { MatSort } from '@angular/material/sort';
 import { MatPaginator } from '@angular/material/paginator';
 import { ProyectoAcademicoService } from 'src/app/services/proyecto_academico.service';
 import { TerceroMidService } from 'src/app/services/sga_tercero_mid.service';
+import { SgaAdmisionesMid } from 'src/app/services/sga_admisiones_mid.service';
 import { getRolesUsuario } from 'src/utils/auth.util';
 import { PermisosUtils } from 'src/utils/role-permissions';
 
@@ -73,6 +74,20 @@ export class CargueSnpComponent {
   inscritosCargados: any = 0;
 
   loading: boolean = false;
+  progreso: { hechos: number, total: number } | null = null;
+
+  // Columnas del archivo SNP (por posición) y la abreviación del subcriterio ICFES que contiene cada una.
+  // El cruce con el catálogo se hace por abreviación, nunca por posición.
+  readonly columnasAreas: { col: number, abreviacion: string }[] = [
+    { col: 11, abreviacion: 'PLC' },
+    { col: 12, abreviacion: 'PMA' },
+    { col: 13, abreviacion: 'PSC' },
+    { col: 14, abreviacion: 'PCN' },
+    { col: 15, abreviacion: 'PIN' },
+  ];
+  // Aspirantes por petición al MID: ~0,3 s por aspirante en pruebas locales, así ~25 filas son unos 8 s por
+  // petición (lejos de un tiempo de espera del gateway) y 150 filas dan 6 avances visibles.
+  readonly tamanoLote = 25;
 
   readonly opcionesPermisos = ['cargar_snp'];
   permisos: Record<string, boolean> = {};
@@ -88,6 +103,7 @@ export class CargueSnpComponent {
     private projectService: ProyectoAcademicoService,
     private popUpManager: PopUpManager,
     private terceroMidService: TerceroMidService,
+    private admisionesMid: SgaAdmisionesMid,
     private permisosUtils: PermisosUtils,
   ) {
     this.translate.onLangChange.subscribe((event: LangChangeEvent) => {
@@ -274,16 +290,6 @@ export class CargueSnpComponent {
     });
   }
 
-  buscarInscripcionPregradoByCodigo(codigo_icfes: any) {
-    return new Promise((resolve, reject) => {
-      this.inscripcionService.get('inscripcion_pregrado?query=Activo:true,CodigoIcfes:' + codigo_icfes + '&sortby=Id&order=asc')
-        .subscribe({
-          next: (res: any) => resolve(res),
-          error: (error: any) => reject(error),
-        });
-    });
-  }
-
   consultarTercero(personaId: any) {
     return new Promise((resolve, reject) => {
       this.terceroMidService.get('personas/' + personaId)
@@ -342,7 +348,8 @@ export class CargueSnpComponent {
 
         // Fase 1: validación — no escribe nada hasta que el archivo sea correcto
         const detallesExistentes: any = await this.recuperarDetallesEvaluacion(this.requisitoPrograma.Id);
-        const lineasValidas: { cols: string[], inscripcionPregrado: any }[] = [];
+        const lineasValidas: { cols: string[], inscrito: any }[] = [];
+        const inscritosPorCodigo = new Map<string, any>(this.inscritosData.map((i: any) => [String(i.snp).trim(), i]));
         const erroresValidacion: string[] = [];
         const inscripcionIdsVistos = new Set<number>();
         let yaExistentes = 0;
@@ -365,20 +372,14 @@ export class CargueSnpComponent {
             continue;
           }
 
-          let inscripcion: any;
-          try {
-            inscripcion = await this.buscarInscripcionPregradoByCodigo(codigoIcfes);
-          } catch {
-            erroresValidacion.push(`${codigoIcfes}: error al consultar el servicio`);
+          // El código se resuelve entre los inscritos ya consultados (programa y periodo), sin una consulta por fila.
+          const inscrito = inscritosPorCodigo.get(codigoIcfes);
+          if (!inscrito) {
+            erroresValidacion.push(`${codigoIcfes}: código ICFES no encontrado entre los inscritos del programa y periodo`);
             continue;
           }
 
-          if (!inscripcion || inscripcion.length === 0 || Object.keys(inscripcion[0]).length === 0) {
-            erroresValidacion.push(`${codigoIcfes}: código ICFES no encontrado`);
-            continue;
-          }
-
-          const inscripcionId = inscripcion[0].InscripcionId.Id;
+          const inscripcionId = inscrito.inscripcion_id;
           const yaExiste = detallesExistentes.find((d: any) => d.InscripcionId == inscripcionId);
           if (yaExiste || inscripcionIdsVistos.has(inscripcionId)) {
             yaExistentes++;
@@ -386,7 +387,7 @@ export class CargueSnpComponent {
           }
           inscripcionIdsVistos.add(inscripcionId);
 
-          lineasValidas.push({ cols, inscripcionPregrado: inscripcion[0] });
+          lineasValidas.push({ cols, inscrito });
         }
 
         if (erroresValidacion.length > 0) {
@@ -410,45 +411,70 @@ export class CargueSnpComponent {
           return;
         }
 
-        // Fase 2: escritura — solo si toda la validación pasó
-        let guardados = 0;
-        let errorEscritura = false;
-        for (const { cols, inscripcionPregrado } of lineasValidas) {
-          const icfesData = {
-            areas: [
-              { PLC: Number(cols[11].trim()) },
-              { PMA: Number(cols[12].trim()) },
-              { PSC: Number(cols[13].trim()) },
-              { PCN: Number(cols[14].trim()) },
-              { PIN: Number(cols[15].trim()) },
-            ],
-            global: Number(cols[10].trim()),
-          };
-          const detalleEvaluacionData = {
-            InscripcionId: inscripcionPregrado.InscripcionId.Id,
-            RequisitoProgramaAcademicoId: { Id: this.requisitoPrograma.Id },
-            // TODO: calcular NotaRequisito desde puntaje ICFES (pendiente confirmar fórmula con Diego)
-            NotaRequisito: 10.00,
-            Activo: true,
-            EntrevistaId: null,
-            DetalleCalificacion: JSON.stringify(icfesData),
-          };
-          try {
-            const res: any = await this.crearDetalleEvaluacion(detalleEvaluacionData);
-            if (res?.InscripcionId == inscripcionPregrado.InscripcionId.Id) {
-              this.actualizarTablas(res.InscripcionId);
-              guardados++;
+        // Fase 2: escritura por lotes a través del MID, que calcula la nota ponderada con la configuración del programa
+        const areasPorAbreviacion = await this.mapaAreasPorAbreviacion();
+        const sinCruzar: Record<string, number> = {};
+        const contarSinCruzar = (abreviacion: string) => { sinCruzar[abreviacion] = (sinCruzar[abreviacion] || 0) + 1; };
+
+        const aspirantes = lineasValidas.map(({ cols, inscrito }) => {
+          const subcriterios: any[] = [];
+          for (const { col, abreviacion } of this.columnasAreas) {
+            const valor = cols[col].trim();
+            const criterioId = areasPorAbreviacion.get(abreviacion);
+            if (criterioId === undefined || valor === '') {
+              contarSinCruzar(abreviacion);
+              continue;
             }
+            subcriterios.push({ criterioId, puntaje: Number(valor), titulo: abreviacion });
+          }
+          const global = cols[10].trim();
+          return {
+            Id: inscrito.persona_id,
+            inscripcionId: inscrito.inscripcion_id,
+            Asistencia: null,
+            global: global === '' ? null : Number(global),
+            subcriterios,
+          };
+        });
+
+        let guardados = 0;
+        let sinRegistrar = 0;
+        let errorEscritura = false;
+        this.progreso = { hechos: 0, total: aspirantes.length };
+        for (let i = 0; i < aspirantes.length; i += this.tamanoLote) {
+          const lote = aspirantes.slice(i, i + this.tamanoLote);
+          try {
+            const res: any = await this.registrarEvaluaciones(lote);
+            if (!res?.Success || !Array.isArray(res.Data)) {
+              throw new Error('respuesta sin éxito');
+            }
+            const idsGuardados = new Set<string>(res.Data.map((r: any) => String(r?.InscripcionId?.Id ?? r?.InscripcionId)));
+            const guardadosLote = lote.filter(a => idsGuardados.has(String(a.inscripcionId)));
+            guardados += guardadosLote.length;
+            sinRegistrar += lote.length - guardadosLote.length;
+            this.actualizarTablasLote(guardadosLote.map(a => a.inscripcionId));
           } catch {
             errorEscritura = true;
             break;
           }
+          this.progreso = { hechos: Math.min(i + lote.length, aspirantes.length), total: aspirantes.length };
         }
 
+        const detalleSinCruzar = Object.entries(sinCruzar).map(([k, v]) => `${k}: ${v}`).join(', ');
+        const totalSinCruzar = Object.values(sinCruzar).reduce((x, y) => x + y, 0);
         if (errorEscritura) {
           this.popUpManager.showErrorAlert(
             this.translate.instant('admision.carga_snp_error_parcial', { guardados, total: lineasValidas.length })
           );
+        } else if (sinRegistrar > 0 || totalSinCruzar > 0) {
+          let aviso = this.translate.instant('admision.carga_snp_exito', { guardados, omitidos: yaExistentes });
+          if (sinRegistrar > 0) {
+            aviso += '\n' + this.translate.instant('cargue_snp.sin_registrar', { n: sinRegistrar });
+          }
+          if (totalSinCruzar > 0) {
+            aviso += '\n' + this.translate.instant('cargue_snp.areas_sin_cruzar', { n: totalSinCruzar, detalle: detalleSinCruzar });
+          }
+          this.popUpManager.showAlert(this.translate.instant('cargue_snp.cargue_con_avisos'), aviso);
         } else {
           this.popUpManager.showSuccessAlert(
             this.translate.instant('admision.carga_snp_exito', { guardados, omitidos: yaExistentes })
@@ -465,16 +491,49 @@ export class CargueSnpComponent {
         }
       } finally {
         this.loading = false;
+        this.progreso = null;
       }
     };
     reader.readAsText(file);
   }
 
-  crearDetalleEvaluacion(detalleEvaluacionBody: any) {
+  registrarEvaluaciones(aspirantes: any[]) {
+    const body = {
+      ProgramaId: this.requisitoPrograma.ProgramaAcademicoId,
+      PeriodoId: this.requisitoPrograma.PeriodoId,
+      CriterioId: this.requisitoPrograma.RequisitoId?.Id ?? 1,
+      Aspirantes: aspirantes.map(({ Id, Asistencia, global, subcriterios }) => ({ Id, Asistencia, global, subcriterios })),
+    };
     return new Promise((resolve, reject) => {
-      this.evaluacionInscripcionService.post('detalle_evaluacion', detalleEvaluacionBody)
+      this.admisionesMid.post('admision/evaluacion', body)
         .subscribe({
           next: (res: any) => resolve(res),
+          error: (error: any) => reject(error),
+        });
+    });
+  }
+
+  // abreviación (código del catálogo) -> id del subcriterio, solo si además está en la configuración del programa y periodo
+  mapaAreasPorAbreviacion(): Promise<Map<string, number>> {
+    return new Promise((resolve, reject) => {
+      this.evaluacionInscripcionService.get('requisito?query=Activo:true,RequisitoPadreId.Id:' + (this.requisitoPrograma.RequisitoId?.Id ?? 1) + '&limit=0')
+        .subscribe({
+          next: (res: any) => {
+            let configuradas = new Set<number>();
+            try {
+              const pe = typeof this.requisitoPrograma.PorcentajeEspecifico === 'string'
+                ? JSON.parse(this.requisitoPrograma.PorcentajeEspecifico)
+                : this.requisitoPrograma.PorcentajeEspecifico;
+              configuradas = new Set<number>((pe?.areas || []).map((a: any) => Number(a.Id)));
+            } catch { /* sin configuración legible: nada se cruza */ }
+            const mapa = new Map<string, number>();
+            for (const r of (Array.isArray(res) ? res : [])) {
+              if (r?.Id !== undefined && r.CodigoAbreviacion && configuradas.has(Number(r.Id))) {
+                mapa.set(String(r.CodigoAbreviacion).trim().toUpperCase(), Number(r.Id));
+              }
+            }
+            resolve(mapa);
+          },
           error: (error: any) => reject(error),
         });
     });
@@ -498,9 +557,10 @@ export class CargueSnpComponent {
     });
   }
 
-  actualizarTablas(inscripcionId: any) {
+  actualizarTablasLote(inscripcionIds: any[]) {
+    const ids = new Set(inscripcionIds.map(String));
     for (const inscripcion of this.inscritosData) {
-      if (inscripcion.inscripcion_id == inscripcionId) {
+      if (ids.has(String(inscripcion.inscripcion_id)) && !inscripcion.estado_carga) {
         this.inscritosCargados += 1;
         this.inscritosPendientes = this.inscritosPendientes == 0 ? 0 : this.inscritosPendientes - 1;
         inscripcion.estado_carga = true;
