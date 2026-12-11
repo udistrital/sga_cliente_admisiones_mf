@@ -16,7 +16,7 @@ import { ProyectoAcademicoService } from '../../services/proyecto_academico.serv
 import { EvaluacionInscripcionService } from 'src/app/services/evaluacion_inscripcion.service';
 import { OikosService } from 'src/app/services/oikos.service';
 import { MatSort } from '@angular/material/sort';
-import { TercerosService } from 'src/app/services/terceros.service';
+import { TerceroMidService } from 'src/app/services/sga_tercero_mid.service';
 
 
 
@@ -92,7 +92,7 @@ export class EvalucionAspirantePregradoComponent {
     private projectService: ProyectoAcademicoService,
     private InscripcionService: InscripcionService,
     private EvalaucionInscripcionServices: EvaluacionInscripcionService,
-    private tercerosService: TercerosService
+    private terceroMidService: TerceroMidService
   ) { }
 
   async ngOnInit() {
@@ -305,17 +305,21 @@ export class EvalucionAspirantePregradoComponent {
     this.loading = true;
     this.viewSubcriterios = false;
     let inscritosData: any[] = [];
-    const inscripciones: any = await this.recuperarInscripciones(this.selectedcurricular, this.periodoId)
+    const respuestaInscripciones: any = await this.recuperarInscripciones(this.selectedcurricular, this.periodoId);
+    // el CRUD responde sin datos como null, [] o [{}]: solo cuentan los registros reales
+    const inscripciones: any[] = Array.isArray(respuestaInscripciones) ? respuestaInscripciones.filter((i: any) => i && i.Id !== undefined) : [];
+    const sinResolver: any[] = [];
     for (const inscripcion of inscripciones) {
       if (!this.puedeConsultar) return;
       const persona: any = await this.consultarTercero(inscripcion.PersonaId);
-      if (Array.isArray(persona) && persona.length === 0) {
-        continue;
+      // Un aspirante cuyo tercero no se puede resolver NO se descarta: se muestra sin nombre y se avisa al final.
+      if (!persona || Array.isArray(persona)) {
+        sinResolver.push(inscripcion.PersonaId);
       }
 
       const dataInscrito: any = {
         "Credencial": 123,
-        "Nombre": persona.NombreCompleto,
+        "Nombre": persona?.NombreCompleto ?? this.translate.instant('evaluacionPregrado.sin_datos_tercero'),
         "InscripcionId": inscripcion.Id
       }
       inscritosData.push(dataInscrito);
@@ -329,6 +333,12 @@ export class EvalucionAspirantePregradoComponent {
     this.datasourcePuntajeAspirantes.sort = this.sort3;
     this.viewSubcriterios = true;
     this.loading = false;
+    if (sinResolver.length > 0) {
+      this.popUpManager.showAlert(
+        this.translate.instant('evaluacionPregrado.sin_datos_tercero_titulo'),
+        this.translate.instant('evaluacionPregrado.sin_datos_tercero_aviso', { n: sinResolver.length, personas: sinResolver.join(', ') })
+      );
+    }
     } catch (error) {
       console.error('Error al consultar aspirantes de pregrado', error);
     } finally {
@@ -407,12 +417,12 @@ export class EvalucionAspirantePregradoComponent {
     });
   }
 
+  // terceros_mid devuelve la persona dentro de Data; ante un fallo devuelve [] y quien llama lo cuenta
   async consultarTercero(personaId: any): Promise<any | []> {
     try {
-      const response = await this.tercerosService.get('personas/' + personaId).toPromise();
-      return response;
+      const response: any = await this.terceroMidService.get('personas/' + personaId).toPromise();
+      return response?.Data ?? [];
     } catch (error) {
-      this.loading = false;
       console.error(error);
       return [];
     }

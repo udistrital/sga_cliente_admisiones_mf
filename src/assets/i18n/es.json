@@ -2852,6 +2852,9 @@
     "nodata": "No se encontraron históricos"
   },
   "evaluacionPregrado": {
+      "sin_datos_tercero": "(sin datos del tercero)",
+      "sin_datos_tercero_titulo": "Aspirantes sin datos del tercero",
+      "sin_datos_tercero_aviso": "No se pudo obtener los datos de {{n}} aspirante(s) (persona: {{personas}}). Se muestran sin nombre; sus notas sí se consultan.",
     "aspirante": "Evaluación de aspirantes a pregrado",
     "facultades": "Facultades",
     "facultad": "Facultad",

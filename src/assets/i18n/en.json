@@ -2745,6 +2745,9 @@
         "nodata": "No historical data found"
     },
     "evaluacionPregrado": {
+          "sin_datos_tercero": "(no person data)",
+          "sin_datos_tercero_titulo": "Applicants without person data",
+          "sin_datos_tercero_aviso": "Could not retrieve the data of {{n}} applicant(s) (person: {{personas}}). They are shown without a name; their grades are still queried.",
         "aspirante": "Undergraduate applicant evaluation",
         "facultades": "Faculties",
         "facultad": "Faculty",
