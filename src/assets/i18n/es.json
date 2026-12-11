@@ -2835,6 +2835,7 @@
     "omitidos_aviso": "No se pudo obtener la información de {{omitidos}} aspirante(s). Se omitieron de la tabla.",
     "errores_adicionales": "… y {{resto}} error(es) más.",
     "progreso": "Guardando {{hechos}} de {{total}}…",
+    "otros_programas": "{{n}} fila(s) del archivo corresponden a aspirantes que no están inscritos en este programa y periodo; no se procesaron en esta carga.",
     "cargue_con_avisos": "Cargue finalizado con avisos",
     "sin_registrar": "{{n}} aspirante(s) enviados no fueron registrados por el servidor.",
     "areas_sin_cruzar": "{{n}} puntaje(s) por área no se guardaron porque no se pudieron cruzar con los subcriterios configurados del programa ({{detalle}}).",

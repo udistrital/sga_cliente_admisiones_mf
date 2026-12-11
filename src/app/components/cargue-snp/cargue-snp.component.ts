@@ -353,6 +353,7 @@ export class CargueSnpComponent {
         const erroresValidacion: string[] = [];
         const inscripcionIdsVistos = new Set<number>();
         let yaExistentes = 0;
+        let otrosProgramas = 0;
 
         for (const linea of lineas) {
           const cols = linea.split(',');
@@ -375,7 +376,8 @@ export class CargueSnpComponent {
           // El código se resuelve entre los inscritos ya consultados (programa y periodo), sin una consulta por fila.
           const inscrito = inscritosPorCodigo.get(codigoIcfes);
           if (!inscrito) {
-            erroresValidacion.push(`${codigoIcfes}: código ICFES no encontrado entre los inscritos del programa y periodo`);
+            // El archivo del SNP es global (todas las personas): lo que no es de este programa y periodo no es un error.
+            otrosProgramas++;
             continue;
           }
 
@@ -404,10 +406,17 @@ export class CargueSnpComponent {
           return;
         }
 
+        const notaOtrosProgramas = otrosProgramas > 0
+          ? '\n' + this.translate.instant('cargue_snp.otros_programas', { n: otrosProgramas })
+          : '';
+
         if (lineasValidas.length === 0) {
-          this.popUpManager.showSuccessAlert(
-            this.translate.instant('admision.carga_snp_exito', { guardados: 0, omitidos: yaExistentes })
-          );
+          const mensajeVacio = this.translate.instant('admision.carga_snp_exito', { guardados: 0, omitidos: yaExistentes }) + notaOtrosProgramas;
+          if (otrosProgramas > 0) {
+            this.popUpManager.showAlert(this.translate.instant('cargue_snp.cargue_con_avisos'), mensajeVacio);
+          } else {
+            this.popUpManager.showSuccessAlert(mensajeVacio);
+          }
           return;
         }
 
@@ -466,8 +475,8 @@ export class CargueSnpComponent {
           this.popUpManager.showErrorAlert(
             this.translate.instant('admision.carga_snp_error_parcial', { guardados, total: lineasValidas.length })
           );
-        } else if (sinRegistrar > 0 || totalSinCruzar > 0) {
-          let aviso = this.translate.instant('admision.carga_snp_exito', { guardados, omitidos: yaExistentes });
+        } else if (sinRegistrar > 0 || totalSinCruzar > 0 || otrosProgramas > 0) {
+          let aviso = this.translate.instant('admision.carga_snp_exito', { guardados, omitidos: yaExistentes }) + notaOtrosProgramas;
           if (sinRegistrar > 0) {
             aviso += '\n' + this.translate.instant('cargue_snp.sin_registrar', { n: sinRegistrar });
           }

@@ -2728,6 +2728,7 @@
         "omitidos_aviso": "Could not retrieve information for {{omitidos}} applicant(s). They were excluded from the table.",
         "errores_adicionales": "… and {{resto}} more error(s).",
         "progreso": "Saving {{hechos}} of {{total}}…",
+        "otros_programas": "{{n}} row(s) in the file belong to applicants not registered in this program and period; they were not processed in this upload.",
         "cargue_con_avisos": "Upload finished with warnings",
         "sin_registrar": "{{n}} submitted applicant(s) were not registered by the server.",
         "areas_sin_cruzar": "{{n}} area score(s) were not saved because they could not be matched to the program's configured subcriteria ({{detalle}}).",
