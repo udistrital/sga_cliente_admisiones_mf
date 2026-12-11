@@ -191,6 +191,14 @@ export class CargueSnpComponent {
     this.loading = false;
   }
 
+  // Este CRUD responde sin datos de tres maneras: null, lista vacía y [{}] (lista con un objeto vacío).
+  // Se normaliza a una lista que solo contiene registros reales.
+  private listaDeRegistros(res: any): any[] {
+    return Array.isArray(res)
+      ? res.filter((x: any) => x !== null && typeof x === 'object' && Object.keys(x).length > 0)
+      : [];
+  }
+
   async generarBusqueda(stepper: MatStepper) {
     this.loading = true;
     const proyecto = this.firstFormGroup.get('validatorProyecto')?.value;
@@ -204,20 +212,25 @@ export class CargueSnpComponent {
     this.inscritosPendientes = 0;
     this.totalInscritos = 0;
 
-    this.inscripciones = await this.buscarInscripciones(proyecto, periodo);
-    const requisitoPrograma: any = await this.buscarRequisitoProgramaAcademico(proyecto, periodo);
-    if (requisitoPrograma.length > 0 && typeof requisitoPrograma[0] === 'object' && requisitoPrograma[0] !== null && Object.keys(requisitoPrograma[0]).length > 0) {
+    try {
+    this.inscripciones = this.listaDeRegistros(await this.buscarInscripciones(proyecto, periodo));
+    const requisitoPrograma: any[] = this.listaDeRegistros(await this.buscarRequisitoProgramaAcademico(proyecto, periodo));
+    if (requisitoPrograma.length > 0) {
       this.requisitoPrograma = requisitoPrograma[0];
       this.detallesEvaluacion = await this.recuperarDetallesEvaluacion(this.requisitoPrograma.Id);
       let count = 0;
       let omitidos = 0;
       for (const inscripcion of this.inscripciones) {
-        const infoIcfes: any = await this.buscarInscripcionPregrado(inscripcion.Id);
-        if (Object.keys(infoIcfes[0]).length > 0) {
+        const infoIcfes: any[] = this.listaDeRegistros(await this.buscarInscripcionPregrado(inscripcion.Id));
+        if (infoIcfes.length > 0) {
           let persona: any;
           try {
             persona = await this.consultarTercero(inscripcion.PersonaId);
           } catch {
+            omitidos++;
+            continue;
+          }
+          if (!persona?.Data) {
             omitidos++;
             continue;
           }
@@ -259,7 +272,15 @@ export class CargueSnpComponent {
     } else {
       this.popUpManager.showAlert(this.translate.instant('admision.titulo_programa_sin_requisitos'), this.translate.instant('admision.programa_sin_requisitos'));
     }
-    this.loading = false;
+    } catch (err) {
+      // los servicios que fallan ya muestran su propio aviso y rechazan con una lista; lo demás es un error inesperado
+      if (!Array.isArray(err)) {
+        console.error(err);
+        this.popUpManager.showErrorAlert(this.translate.instant('cargue_snp.error_estado'));
+      }
+    } finally {
+      this.loading = false;
+    }
   }
 
   buscarInscripciones(proyecto: any, periodo: any) {
@@ -552,7 +573,7 @@ export class CargueSnpComponent {
     return new Promise((resolve, reject) => {
       this.evaluacionInscripcionService.get('detalle_evaluacion?query=Activo:true,RequisitoProgramaAcademicoId.Id:' + requisitoProgramaAcademicoId + '&sortby=Id&order=desc&limit=0')
         .subscribe((res: any) => {
-          resolve(res);
+          resolve(this.listaDeRegistros(res));
         },
           (error: any) => {
             if (error == undefined) {
