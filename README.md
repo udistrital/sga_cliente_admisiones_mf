@@ -4,18 +4,47 @@ Cliente para la gestión de admisiones, parte del Sistema de Gestión Académica
 
 ## Especificaciones Técnicas
 
+### Requisitos
+
+- [Node.js](https://nodejs.org/) 22 (definida en el archivo [`.nvmrc`](.nvmrc))
+  - Angular 21 requiere Node `^20.19`, `^22.12` o `^24`. Con versiones anteriores (por ejemplo, Node 18) el proyecto no compila.
+- npm (incluido con Node.js)
+- Se recomienda [nvm](https://github.com/nvm-sh/nvm) para manejar varias versiones de Node.
+
+#### Uso de la versión de Node con nvm
+
+El repositorio incluye un archivo `.nvmrc` con la versión de Node que necesita el proyecto. Desde la raíz del repositorio:
+
+```bash
+# Instalar la versión indicada en .nvmrc (solo la primera vez)
+nvm install
+
+# Usar la versión indicada en .nvmrc en la terminal actual
+nvm use
+
+# Verificar
+node -v
+```
+
+Si las dependencias se instalaron con otra versión de Node, reinstálalas después de cambiar de versión:
+
+```bash
+rm -rf node_modules
+npm ci
+```
+
 ### Tecnologías Implementadas y Versiones
 
-- [Angular](https://angular.io/docs) 16.2.0
+- [Angular](https://angular.dev/) 21.2
   - Incluye Animations, Common, Compiler, Core, Forms, Platform-Browser, Platform-Browser-Dynamic, Router
-- [Angular Material](https://material.angular.io/) 16.2.14
+- [Angular Material](https://material.angular.dev/) 21.2
 - [ngx-translate](https://github.com/ngx-translate/core) 15.0.0
   - Incluye ngx-translate Http Loader
 - [RxJS](https://rxjs.dev/guide/overview) ~7.8.0
-- [Single-spa](https://single-spa.js.org/) >=4.0.0
+- [Single-spa](https://single-spa.js.org/) 6.0.3
   - Incluye single-spa-angular
-- [tslib](https://github.com/Microsoft/tslib) 2.3.0
-- [Zone.js](https://github.com/angular/angular/tree/master/packages/zone.js) ~0.13.0
+- [tslib](https://github.com/Microsoft/tslib) ^2.6.2
+- [Zone.js](https://github.com/angular/angular/tree/master/packages/zone.js) ~0.15.1
 
 
 ### Variables de Entorno
@@ -119,13 +148,19 @@ Una vez que el Root y el Core estén en ejecución, se procede a clonar y ejecut
     cd sga_cliente_admisiones_mf
     ```
 
-3. Instalar las dependencias:
+3. Seleccionar la versión de Node del proyecto (ver [Requisitos](#requisitos)):
+
+    ```bash
+    nvm use
+    ```
+
+4. Instalar las dependencias:
 
     ```bash
     npm install
     ```
 
-4. Iniciar el proyecto:
+5. Iniciar el proyecto:
 
     ```bash
     npm start
