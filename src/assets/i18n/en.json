@@ -1616,6 +1616,9 @@
         "ofertar_opcion": "Is it offered as option",
         "parametrizacion_puntaje": "Global score parameterization",
         "valor_minimo": "Minimum value:",
+        "vigencia_anios": "Validity (years)",
+        "vigencia_ayuda": "0 or empty = no limit",
+        "erro_vigencia": "Enter a whole number of years (0 or empty = no limit)",
         "listar_aspirantes_proyecto": "List applicants for active projects",
         "proyecto_sin_aspirantes": "This project does not have applicants",
         "info_lista_proyecto_activos": "Select the academic period (the current active period is selected by default), followed by the level, to access the list of active projects in the selected period and the list of applicants for each project in the specified period.",
@@ -2727,6 +2730,11 @@
         "omitidos_titulo": "Incomplete table",
         "omitidos_aviso": "Could not retrieve information for {{omitidos}} applicant(s). They were excluded from the table.",
         "errores_adicionales": "… and {{resto}} more error(s).",
+        "progreso": "Saving {{hechos}} of {{total}}…",
+        "otros_programas": "{{n}} row(s) in the file belong to applicants not registered in this program and period; they were not processed in this upload.",
+        "cargue_con_avisos": "Upload finished with warnings",
+        "sin_registrar": "{{n}} submitted applicant(s) were not registered by the server.",
+        "areas_sin_cruzar": "{{n}} area score(s) were not saved because they could not be matched to the program's configured subcriteria ({{detalle}}).",
         "estado": "Status"
     },
     "soporte-configuracion": {
@@ -2737,6 +2745,9 @@
         "nodata": "No historical data found"
     },
     "evaluacionPregrado": {
+          "sin_datos_tercero": "(no person data)",
+          "sin_datos_tercero_titulo": "Applicants without person data",
+          "sin_datos_tercero_aviso": "Could not retrieve the data of {{n}} applicant(s) (person: {{personas}}). They are shown without a name; their grades are still queried.",
         "aspirante": "Undergraduate applicant evaluation",
         "facultades": "Faculties",
         "facultad": "Faculty",

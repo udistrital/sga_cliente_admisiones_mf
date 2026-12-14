@@ -45,16 +45,12 @@
         @if (criterioEsExamenEstado) {
           <h3>{{ "admision.vigencia" | translate }}</h3>
           <mat-form-field class="form-field">
-            <mat-label>{{ "admision.valor_minimo" | translate }}</mat-label>
-            <input [readonly]="!acceso.permite('asignar_criterios_admision')" matInput [(ngModel)]="vigencia" required pattern="^[1-9][0-9]*$" />
-            @if (Campo2Control.hasError('required')) {
+            <mat-label>{{ "admision.vigencia_anios" | translate }}</mat-label>
+            <input [readonly]="!acceso.permite('asignar_criterios_admision')" matInput [(ngModel)]="vigencia" #vigenciaModel="ngModel" pattern="^[0-9]*$" />
+            <mat-hint>{{ "admision.vigencia_ayuda" | translate }}</mat-hint>
+            @if (vigenciaModel.hasError('pattern')) {
               <mat-error>
-                {{ "admision.erro_selec_criterio" | translate }}
-              </mat-error>
-            }
-            @if (Campo2Control.hasError('pattern')) {
-              <mat-error>
-                {{ "admision.erro_valor_minimo" | translate }}
+                {{ "admision.erro_vigencia" | translate }}
               </mat-error>
             }
           </mat-form-field>

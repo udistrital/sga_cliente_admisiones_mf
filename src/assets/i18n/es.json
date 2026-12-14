@@ -1655,6 +1655,9 @@
     "ofertar_opcion": "¿Se oferta como opción",
     "parametrizacion_puntaje": "Parametrización puntaje global mínimo",
     "valor_minimo": "Valor mínimo:",
+    "vigencia_anios": "Vigencia (años)",
+    "vigencia_ayuda": "0 o vacío = sin límite",
+    "erro_vigencia": "Ingrese un número entero de años (0 o vacío = sin límite)",
     "listar_aspirantes_proyecto": "Listar aspirantes de proyectos activos",
     "proyecto_sin_aspirantes": "Este proyecto no cuenta con aspirantes",
     "info_lista_proyecto_activos": "Seleccione el período académico (el período actual activo está seleccionado por defecto), seguido por el nivel, para acceder a la lista de proyectos activos en el período seleccionado y a la lista de aspirantes de cada proyecto en el período específicado.",
@@ -2834,6 +2837,11 @@
     "omitidos_titulo": "Tabla incompleta",
     "omitidos_aviso": "No se pudo obtener la información de {{omitidos}} aspirante(s). Se omitieron de la tabla.",
     "errores_adicionales": "… y {{resto}} error(es) más.",
+    "progreso": "Guardando {{hechos}} de {{total}}…",
+    "otros_programas": "{{n}} fila(s) del archivo corresponden a aspirantes que no están inscritos en este programa y periodo; no se procesaron en esta carga.",
+    "cargue_con_avisos": "Cargue finalizado con avisos",
+    "sin_registrar": "{{n}} aspirante(s) enviados no fueron registrados por el servidor.",
+    "areas_sin_cruzar": "{{n}} puntaje(s) por área no se guardaron porque no se pudieron cruzar con los subcriterios configurados del programa ({{detalle}}).",
     "estado": "Estado"
   },
   "soporte-configuracion": {
@@ -2844,6 +2852,9 @@
     "nodata": "No se encontraron históricos"
   },
   "evaluacionPregrado": {
+      "sin_datos_tercero": "(sin datos del tercero)",
+      "sin_datos_tercero_titulo": "Aspirantes sin datos del tercero",
+      "sin_datos_tercero_aviso": "No se pudo obtener los datos de {{n}} aspirante(s) (persona: {{personas}}). Se muestran sin nombre; sus notas sí se consultan.",
     "aspirante": "Evaluación de aspirantes a pregrado",
     "facultades": "Facultades",
     "facultad": "Facultad",

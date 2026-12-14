@@ -465,8 +465,8 @@ export class CriterioAdmisionComponent implements OnChanges {
                 const valorMinimo_aux = element.PuntajeMinimoExamenEstado;
                 this.valorMinimo = valorMinimo_aux;
               }
-              if (element.PorcentajeEspecifico){
-                this.vigencia = JSON.parse( element.PorcentajeEspecifico).vigencia;
+              if (criterio_aux.ExamenEstado) {
+                this.vigencia = this.leerPorcentajeEspecifico(element.PorcentajeEspecifico).vigencia ?? 0;
               }
 
               criterio_aux.Subcriterios.forEach((sub: any) => {
@@ -882,7 +882,11 @@ export class CriterioAdmisionComponent implements OnChanges {
                       }
                       this.areas = {};
                       this.areas.areas = objectConcat;
-                      this.areas.vigencia = this.vigencia;
+                      // la vigencia es de la fila del examen de Estado: se conserva la que ya tenga esta fila
+                      const vigenciaFila = this.leerPorcentajeEspecifico(requisitoPut.PorcentajeEspecifico).vigencia;
+                      if (vigenciaFila !== undefined) {
+                        this.areas.vigencia = vigenciaFila;
+                      }
                       requisitoPut.PorcentajeEspecifico = JSON.stringify(
                         this.areas,
                       );
@@ -954,6 +958,7 @@ export class CriterioAdmisionComponent implements OnChanges {
                         var requisitoPut = r[i];
                         requisitoPut.PorcentajeGeneral =
                           +this.dataSource.data[j].Porcentaje;
+                        this.aplicarVigencia(requisitoPut, this.dataSource.data[j].Id);
                         existe = true;
                         break;
                       }
@@ -1014,6 +1019,7 @@ export class CriterioAdmisionComponent implements OnChanges {
                           var requisitoPut = r[i];
                           requisitoPut.PorcentajeGeneral =
                             +this.dataSource.data[j].Porcentaje;
+                          this.aplicarVigencia(requisitoPut, this.dataSource.data[j].Id);
                           existe = true;
                           break;
                         }
@@ -1054,6 +1060,32 @@ export class CriterioAdmisionComponent implements OnChanges {
     }
   }
 
+  // --- Vigencia del examen de Estado (años; 0 o vacío = sin límite) ---
+  get vigenciaValida(): boolean {
+    return /^[0-9]*$/.test(String(this.vigencia ?? "").trim());
+  }
+
+  private leerPorcentajeEspecifico(valor: any): any {
+    try {
+      const obj = typeof valor === "string" ? JSON.parse(valor || "{}") : valor;
+      return obj && typeof obj === "object" ? obj : {};
+    } catch {
+      return {};
+    }
+  }
+
+  // Escribe la vigencia en el PorcentajeEspecifico de la fila del criterio marcado como examen de Estado,
+  // conservando lo que ya tenga (areas). Sin vigencia y sin valor previo no se añade nada ("{}" sigue igual).
+  private aplicarVigencia(requisito: any, criterioId: any): void {
+    const criterio = (this.criterios || []).find((c: any) => c.Id == criterioId);
+    if (!criterio?.ExamenEstado || !this.vigenciaValida) return;
+    const especifico = this.leerPorcentajeEspecifico(requisito.PorcentajeEspecifico);
+    const vigencia = String(this.vigencia ?? "").trim() === "" ? 0 : Number(this.vigencia);
+    if (vigencia === 0 && especifico.vigencia === undefined) return;
+    especifico.vigencia = vigencia;
+    requisito.PorcentajeEspecifico = JSON.stringify(especifico);
+  }
+
   private requisitoPost(i: number, confirm: boolean = true) {
     if (!this.acceso.validar('asignar_criterios_admision')) return;
     const requisitoPost: any = {};
@@ -1064,6 +1096,7 @@ export class CriterioAdmisionComponent implements OnChanges {
     requisitoPost.RequisitoId = { Id: this.dataSource.data[i].Id };
     requisitoPost.Activo = true;
     requisitoPost.PorcentajeEspecifico = "{}";
+    this.aplicarVigencia(requisitoPost, this.dataSource.data[i].Id);
     requisitoPost.OfertarOpcion2 = this.ofertarOpcion2.value.opcion;
     requisitoPost.OfertarOpcion3 = this.ofertarOpcion3.value.opcion;
     requisitoPost.PuntajeMinimoExamenEstado = Number(this.valorMinimo);

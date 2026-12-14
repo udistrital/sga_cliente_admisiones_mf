@@ -16,7 +16,7 @@ import { ProyectoAcademicoService } from '../../services/proyecto_academico.serv
 import { EvaluacionInscripcionService } from 'src/app/services/evaluacion_inscripcion.service';
 import { OikosService } from 'src/app/services/oikos.service';
 import { MatSort } from '@angular/material/sort';
-import { TercerosService } from 'src/app/services/terceros.service';
+import { TerceroMidService } from 'src/app/services/sga_tercero_mid.service';
 
 
 
@@ -92,7 +92,7 @@ export class EvalucionAspirantePregradoComponent {
     private projectService: ProyectoAcademicoService,
     private InscripcionService: InscripcionService,
     private EvalaucionInscripcionServices: EvaluacionInscripcionService,
-    private tercerosService: TercerosService
+    private terceroMidService: TerceroMidService
   ) { }
 
   async ngOnInit() {
@@ -305,27 +305,40 @@ export class EvalucionAspirantePregradoComponent {
     this.loading = true;
     this.viewSubcriterios = false;
     let inscritosData: any[] = [];
-    const inscripciones: any = await this.recuperarInscripciones(this.selectedcurricular, this.periodoId)
+    const respuestaInscripciones: any = await this.recuperarInscripciones(this.selectedcurricular, this.periodoId);
+    // el CRUD responde sin datos como null, [] o [{}]: solo cuentan los registros reales
+    const inscripciones: any[] = Array.isArray(respuestaInscripciones) ? respuestaInscripciones.filter((i: any) => i && i.Id !== undefined) : [];
+    const sinResolver: any[] = [];
     for (const inscripcion of inscripciones) {
       if (!this.puedeConsultar) return;
       const persona: any = await this.consultarTercero(inscripcion.PersonaId);
-      if (Array.isArray(persona) && persona.length === 0) {
-        continue;
+      // Un aspirante cuyo tercero no se puede resolver NO se descarta: se muestra sin nombre y se avisa al final.
+      if (!persona || Array.isArray(persona)) {
+        sinResolver.push(inscripcion.PersonaId);
       }
 
       const dataInscrito: any = {
         "Credencial": 123,
-        "Nombre": persona.NombreCompleto
+        "Nombre": persona?.NombreCompleto ?? this.translate.instant('evaluacionPregrado.sin_datos_tercero'),
+        "InscripcionId": inscripcion.Id
       }
       inscritosData.push(dataInscrito);
     }
     if (!this.puedeConsultar) return;
     inscritosData = this.agregarColumnasCriterios(inscritosData)
+    await this.agregarNotasCriterios(inscritosData);
+    if (!this.puedeConsultar) return;
     this.datasourcePuntajeAspirantes = new MatTableDataSource(inscritosData);
     this.datasourcePuntajeAspirantes.paginator = this.paginator3;
     this.datasourcePuntajeAspirantes.sort = this.sort3;
     this.viewSubcriterios = true;
     this.loading = false;
+    if (sinResolver.length > 0) {
+      this.popUpManager.showAlert(
+        this.translate.instant('evaluacionPregrado.sin_datos_tercero_titulo'),
+        this.translate.instant('evaluacionPregrado.sin_datos_tercero_aviso', { n: sinResolver.length, personas: sinResolver.join(', ') })
+      );
+    }
     } catch (error) {
       console.error('Error al consultar aspirantes de pregrado', error);
     } finally {
@@ -346,6 +359,48 @@ export class EvalucionAspirantePregradoComponent {
     return data;
   }
 
+  // Rellena cada columna de criterio con la NotaRequisito de la evaluación activa de esa inscripción.
+  // Una consulta por criterio (no por aspirante); sin evaluación la celda queda vacía y muestra el botón de evaluar.
+  async agregarNotasCriterios(data: any[]) {
+    for (const requisito of this.requisitosActuales) {
+      let evaluaciones: any[] = [];
+      try {
+        const res: any = await this.recuperarEvaluacionesActivas(requisito.Id);
+        evaluaciones = Array.isArray(res) ? res : [];
+      } catch {
+        continue;
+      }
+      const notaPorInscripcion = new Map<string, any>();
+      // la lista llega ordenada de la más reciente a la más antigua: se conserva la primera de cada inscripción
+      for (const evaluacion of evaluaciones) {
+        if (evaluacion?.InscripcionId === undefined || evaluacion?.InscripcionId === null || evaluacion.NotaRequisito === undefined) continue;
+        const clave = String(evaluacion.InscripcionId?.Id ?? evaluacion.InscripcionId);
+        if (!notaPorInscripcion.has(clave)) notaPorInscripcion.set(clave, evaluacion.NotaRequisito);
+      }
+      for (const item of data) {
+        const nota = notaPorInscripcion.get(String(item.InscripcionId));
+        if (nota !== undefined && nota !== null && !isNaN(Number(nota))) {
+          item[requisito.RequisitoId.Nombre] = String(Math.round(Number(nota) * 100) / 100);
+        }
+      }
+    }
+  }
+
+  recuperarEvaluacionesActivas(requisitoProgramaAcademicoId: any) {
+    return new Promise((resolve, reject) => {
+      this.EvalaucionInscripcionServices.get('detalle_evaluacion?query=Activo:true,RequisitoProgramaAcademicoId.Id:' + requisitoProgramaAcademicoId + '&sortby=Id&order=desc&limit=0')
+        .subscribe({
+          next: (res: any) => resolve(res),
+          error: (error: any) => {
+            // el CRUD puede responder sin cuerpo cuando no hay evaluaciones: se trata como lista vacía
+            if (error == undefined) { resolve([]); return; }
+            console.error(error);
+            reject(error);
+          },
+        });
+    });
+  }
+
   //TODO: AÑADIR ESTADO DE INSCRIPCIÓN A ESTA PETICIÓN PARA QUE SE MUESTREN LOS INSCRITOS
   recuperarInscripciones(programaId: any, periodoId: any) {
     return new Promise((resolve, reject) => {
@@ -362,12 +417,12 @@ export class EvalucionAspirantePregradoComponent {
     });
   }
 
+  // terceros_mid devuelve la persona dentro de Data; ante un fallo devuelve [] y quien llama lo cuenta
   async consultarTercero(personaId: any): Promise<any | []> {
     try {
-      const response = await this.tercerosService.get('personas/' + personaId).toPromise();
-      return response;
+      const response: any = await this.terceroMidService.get('personas/' + personaId).toPromise();
+      return response?.Data ?? [];
     } catch (error) {
-      this.loading = false;
       console.error(error);
       return [];
     }
