@@ -1,4 +1,7 @@
-import { Component, OnInit, ViewChild } from "@angular/core";
+import { Component, OnInit, ViewChild, inject, DestroyRef } from "@angular/core";
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import { firstValueFrom } from 'rxjs';
+import { AccesoConfiguracionAdmisionService, PERMISOS_CONFIGURACION } from 'src/app/services/acceso-configuracion-admision.service';
 import { FormControl, Validators } from "@angular/forms";
 import { TranslateService, LangChangeEvent } from "@ngx-translate/core";
 import { UserService } from "src/app/services/users.service";
@@ -10,7 +13,7 @@ import { DocumentoService } from "src/app/services/documento.service";
 import { NotificacionesMidService } from "src/app/services/notificaciones_mid.service";
 import { HttpErrorResponse } from "@angular/common/http";
 import { PopUpManager } from "../../../managers/popUpManager";
-import { MatDialog, MatDialogConfig } from "@angular/material/dialog";
+import { MatDialog, MatDialogRef } from "@angular/material/dialog";
 import { DialogoDocumentosComponent } from "../dialogo-documentos/dialogo-documentos.component";
 import { Invitacion } from "src/app/models/correo/invitacion";
 import { InvitacionTemplate } from "../../../models/correo/invitacionTemplate";
@@ -43,6 +46,18 @@ import { SeleccionPrograma } from 'src/app/models/proyecto_academico/filtros-pro
     standalone: false
 })
 export class EvaluacionDocumentosInscritosComponent implements OnInit {
+  readonly acceso = inject(AccesoConfiguracionAdmisionService).crear(PERMISOS_CONFIGURACION.evaluacionDocumentos);
+  private readonly destroyRef = inject(DestroyRef);
+  get puedeConsultar(): boolean { return this.acceso.permite('ver_evaluacion_documentos_inscritos'); }
+  get puedeGuardar(): boolean { return this.puedeConsultar && this.acceso.permite('guardar_revision_documentos_inscritos'); }
+  get puedeNotificar(): boolean { return this.puedeConsultar && this.acceso.permite('notificar_observaciones_documentos_inscritos'); }
+  guardandoRevision = false;
+  notificando = false;
+  private dialogoRevision?: MatDialogRef<DialogoDocumentosComponent>;
+
+  private contextoVigente(revision: number): boolean {
+    return !this.destroyRef.destroyed && this.puedeConsultar && revision === this.revisionFiltros;
+  }
   @ViewChild(MatPaginator) paginator!: MatPaginator;
   @ViewChild(MatSort) sort!: MatSort;
 
@@ -140,11 +155,12 @@ export class EvaluacionDocumentosInscritosComponent implements OnInit {
   }
 
   ngOnInit() {
-    this.pivotDocument.document$.subscribe((document: any) => {
-      if (document) {
+    this.pivotDocument.document$.pipe(takeUntilDestroyed(this.destroyRef)).subscribe((document: any) => {
+      if (document && !this.showProfile && this.puedeConsultar) {
         this.revisarDocumento(document);
       }
     });
+    this.destroyRef.onDestroy(() => this.dialogoRevision?.close());
     localStorage.setItem("goToEdit", String(false));
   }
 
@@ -215,6 +231,8 @@ export class EvaluacionDocumentosInscritosComponent implements OnInit {
   programaInicial = Number(window.localStorage.getItem('IdProyecto')) || null;
 
   seleccionarPrograma(seleccion: SeleccionPrograma) {
+    if (!this.puedeConsultar || this.guardandoRevision || this.notificando) return;
+    this.dialogoRevision?.close();
     this.seleccionFiltros = seleccion;
     this.revisionFiltros++;
     this.loading = false;
@@ -452,6 +470,7 @@ export class EvaluacionDocumentosInscritosComponent implements OnInit {
   }
 
   loadInscritos() {
+    if (!this.acceso.validar('ver_evaluacion_documentos_inscritos') || this.loading || !this.proyectos_selected || !this.Campo2Control.value) return;
     const revision = this.revisionFiltros;
     this.mostrarConteos = false;
     if (this.selectMultipleNivel) {
@@ -470,7 +489,7 @@ export class EvaluacionDocumentosInscritosComponent implements OnInit {
           )
           .subscribe(
             (response: any) => {
-              if (revision !== this.revisionFiltros) { return; }
+              if (!this.contextoVigente(revision)) { return; }
               if (response.Success == true && response.Status == 200) {
                 response.Data.forEach((aspirante: any) => {
                   aspirante.IdPeriodo = periodo;
@@ -521,7 +540,7 @@ export class EvaluacionDocumentosInscritosComponent implements OnInit {
         )
         .subscribe(
           (response: any) => {
-            if (revision !== this.revisionFiltros) { return; }
+            if (!this.contextoVigente(revision)) { return; }
             if (response.Success == true && response.Status == 200) {
               this.Aspirantes = response.Data;
               this.Aspirantes.forEach((aspirante: any) => {
@@ -605,11 +624,17 @@ export class EvaluacionDocumentosInscritosComponent implements OnInit {
   }
 
   activateTab() {
+    if (this.guardandoRevision || this.notificando) return;
+    this.revisionFiltros++;
+    this.dialogoRevision?.close();
     this.loading = false;
     this.showProfile = true;
   }
 
   loadPerfil(event: any) {
+    if (!this.acceso.validar('ver_evaluacion_documentos_inscritos') || this.guardandoRevision || this.notificando
+      || !this.Aspirantes.includes(event.data)) return;
+    const revision = ++this.revisionFiltros;
     this.aspirante = event.data;
     const periodoIdSeleccionado = this.selectMultipleNivel
       ? this.aspirante?.IdPeriodo || this.Campo2Control.value
@@ -629,10 +654,12 @@ export class EvaluacionDocumentosInscritosComponent implements OnInit {
       )
       .subscribe(
         (response: any) => {
+          if (!this.contextoVigente(revision)) return;
           this.projectService
             .get("proyecto_academico_institucion/" + this.proyectos_selected)
             .subscribe(
               (res: any) => {
+                if (!this.contextoVigente(revision)) return;
                 this.proyecto = res;
                 this.inscripcion_id = event.data["Credencial"];
                 this.inscripcionService
@@ -640,6 +667,7 @@ export class EvaluacionDocumentosInscritosComponent implements OnInit {
                   .subscribe(
                     // (resp: any[]) => {
                     (resp: any = []) => {
+                      if (!this.contextoVigente(revision)) return;
                       this.inscripcionInfo = resp[0];
                       this.evaluacionInscripcionService
                         .get(
@@ -652,6 +680,7 @@ export class EvaluacionDocumentosInscritosComponent implements OnInit {
                         )
                         .subscribe(
                           (respSuite: any) => {
+                            if (!this.contextoVigente(revision)) return;
                             if (
                               respSuite != null &&
                               respSuite.Status == "200"
@@ -828,193 +857,117 @@ export class EvaluacionDocumentosInscritosComponent implements OnInit {
   }
 
   revisarDocumento(doc: any) {
+    if (!this.acceso.validar('ver_evaluacion_documentos_inscritos') || this.showProfile
+      || !this.inscripcionInfo || this.guardandoRevision || this.notificando || this.dialogoRevision) return;
+    const revision = this.revisionFiltros;
     this.folderTagtoReload = "";
-    const assignConfig = new MatDialogConfig();
-    assignConfig.width = "1600px";
-    assignConfig.height = "750px";
-    assignConfig.data = { documento: doc };
-    const dialogo = this.dialog.open(DialogoDocumentosComponent, assignConfig);
-    dialogo.afterClosed().subscribe((data) => {
-      if (data) {
-        this.documentoService.get("documento/" + doc.DocumentoId).subscribe(
-          // (documento: Documento) => {
-          (documento: any) => {
-            //this.showProfile = true
-            let metadataJoin = {
-              ...JSON.parse(documento.Metadatos),
-              ...data.metadata,
-            };
-            documento.Metadatos = JSON.stringify(metadataJoin);
-            this.documentoService.put("documento", documento).subscribe(
-              (response) => {
-                this.popUpManager.showSuccessAlert(
-                  this.translate.instant("admision.registro_exito")
-                );
-                this.folderTagtoReload = data.folderOrTag;
-                if (
-                  !data.metadata.aprobado &&
-                  data.metadata.observacion !== ""
-                ) {
-                  this.inscripcionInfo.EstadoInscripcionId.Id = 6; // 6 id de INSCRITO con Observacion
-                  this.inscripcionInfo.TerceroId = this.info_persona_id;
-                  this.inscripcionesMidService
-                    .post(
-                      "inscripciones/actualizar-inscripcion",
-                      this.inscripcionInfo
-                    )
-                    .subscribe(
-                      (resp) => {
-                        this.popUpManager.showSuccessAlert(
-                          this.translate.instant("admision.registro_exito")
-                        );
-                      },
-                      (err) => {
-                        this.popUpManager.showErrorToast(
-                          this.translate.instant("admision.error_cargar")
-                        );
-                      }
-                    );
-                }
-                //this.showProfile = false
-              },
-              (error) => {
-                this.popUpManager.showErrorToast(
-                  "ERROR.error_cargar_documento"
-                );
-              }
-            );
-          },
-          (error) => {
-            this.popUpManager.showErrorToast("ERROR.error_cargar_documento");
-          }
-        );
-      }
+    this.dialogoRevision = this.dialog.open(DialogoDocumentosComponent, {
+      width: '1600px', height: '750px',
+      data: { documento: doc, acceso: this.acceso },
+    });
+    this.dialogoRevision.afterClosed().pipe(takeUntilDestroyed(this.destroyRef)).subscribe(data => {
+      this.dialogoRevision = undefined;
+      if (data && !doc.observando) void this.guardarRevisionDocumento(doc, data, revision);
     });
   }
 
-  notificarObservaciones(archivos: any) {
-    this.getNombreRevisor();
-    this.getTelefonoDependencia();
-    var correos: any = [];
-    archivos.map((doc: any) => {
-      if (doc.aprobado == "No aprobado") {
-        this.observacionesDoc.push({
-          numero: (this.observacionesDoc.length + 1).toString(),
-          documento: doc.grupoDoc + " - " + doc.nombreDocumento,
-          observacion: doc.observacion,
-        });
+  private async guardarRevisionDocumento(doc: any, data: any, revision: number) {
+    if (!this.contextoVigente(revision) || this.guardandoRevision || this.notificando
+      || !this.acceso.validar('guardar_revision_documentos_inscritos')) return;
+    this.guardandoRevision = true;
+    try {
+      const documento: any = await firstValueFrom(this.documentoService.get('documento/' + doc.DocumentoId));
+      if (!this.contextoVigente(revision) || !this.puedeGuardar) return;
+      documento.Metadatos = JSON.stringify({ ...JSON.parse(documento.Metadatos), ...data.metadata });
+      await firstValueFrom(this.documentoService.put('documento', documento));
+      if (!this.contextoVigente(revision) || !this.puedeGuardar) return;
+      this.folderTagtoReload = data.folderOrTag;
+      if (!data.metadata.aprobado && data.metadata.observacion !== '') {
+        this.inscripcionInfo.EstadoInscripcionId.Id = 6; // INSCRITO con Observación
+        this.inscripcionInfo.TerceroId = this.info_persona_id;
+        await firstValueFrom(this.inscripcionesMidService.post('inscripciones/actualizar-inscripcion', this.inscripcionInfo));
       }
-    });
-    if (this.observacionesDoc.length == 0) {
-      Swal.fire({
-        icon: "warning",
-        title: this.translate.instant("admision.titulo_sin_observaciones"),
-        text: this.translate.instant("admision.error_sin_observaciones"),
-        confirmButtonText: this.translate.instant("GLOBAL.aceptar"),
-      });
-    } else {
+      if (this.contextoVigente(revision)) this.popUpManager.showSuccessAlert(this.translate.instant('admision.registro_exito'));
+    } catch {
+      this.popUpManager.showErrorToast(this.translate.instant('admision.error_cargar'));
+    } finally {
+      this.guardandoRevision = false;
+    }
+  }
+
+  async notificarObservaciones(archivos: any) {
+    if (!this.acceso.validar('ver_evaluacion_documentos_inscritos')
+      || !this.acceso.validar('notificar_observaciones_documentos_inscritos')
+      || this.showProfile || this.notificando || this.guardandoRevision) return;
+    const revision = this.revisionFiltros;
+    this.notificando = true;
+    try {
+      this.getNombreRevisor();
+      this.getTelefonoDependencia();
+      this.observacionesDoc = archivos.filter((doc: any) => doc.aprobado === 'No aprobado')
+        .map((doc: any, i: number) => ({ numero: String(i + 1), documento: doc.grupoDoc + ' - ' + doc.nombreDocumento, observacion: doc.observacion }));
+      if (!this.observacionesDoc.length) {
+        this.popUpManager.showAlert(this.translate.instant('admision.titulo_sin_observaciones'), this.translate.instant('admision.error_sin_observaciones'));
+        return;
+      }
       const hoy = new Date();
-      const options: Intl.DateTimeFormatOptions = {
-        weekday: "long",
-        year: "numeric",
-        month: "long",
-        day: "numeric",
-      };
-      const fecha_format = hoy
-        .toLocaleDateString("es-ES", options)
-        .split(",")[1]
-        .replace(" ", "")
-        .split("de");
-
-      this.inscripcionesMidService
-        .get(
-          "inscripciones/informacion-complementaria/tercero/" +
-          this.info_persona_id
-        )
-        .subscribe(
-          (resp: any) => {
-            if (resp.Status == "200") {
-              let info = resp.Data[0];
-              info.Correo != "" ? correos.push(info.Correo) : null;
-              info.CorreoAlterno != ""
-                ? correos.push(info.CorreoAlterno)
-                : null;
-
-              if (correos.length != 0) {
-                const body = {
-                  Source:
-                    "Notificacion test <notificaciones_sga_test@udistrital.edu.co>",
-                  Template: "TEST_SGA_inscripcion-observaciones",
-                  Destinations: [
-                    {
-                      Destination: {
-                        ToAddresses: correos,
-                      },
-                      ReplacementTemplateData: {
-                        periodo: this.periodo.Nombre,
-                        dia: fecha_format[0],
-                        mes: fecha_format[1],
-                        anio: fecha_format[2],
-                        nombre_estudiante: this.aspirante.Nombre,
-                        observaciones: this.observacionesDoc,
-                        nombre_revisor: this.nombreRevisor,
-                        cargo_revisor:
-                          "Asistente programa curricular - " +
-                          this.proyecto.Nombre,
-                        dependencia_revisor: this.proyecto.Nombre,
-                        telefono_revisor: this.telefonoDep,
-                      },
-                    },
-                  ],
-                  DefaultTemplateData: {
-                    periodo: "escogido",
-                    dia: fecha_format[0],
-                    mes: fecha_format[1],
-                    anio: fecha_format[2],
-                    nombre_estudiante: "Aspirante",
-                    observaciones: [],
-                    nombre_revisor: "",
-                    cargo_revisor: "",
-                    dependencia_revisor: "",
-                    telefono_revisor: "",
-                  },
-                };
-
-                this.notificacionesMidService
-                  .post("email/enviar_templated_email", body)
-                  .subscribe(
-                    (response: any) => {
-                      Swal.fire({
-                        icon: "success",
-                        title: this.translate.instant(
-                          "admision.titulo_notificacion_success"
-                        ),
-                        text: this.translate.instant(
-                          "admision.desc_notificacion_success"
-                        ),
-                        confirmButtonText:
-                          this.translate.instant("GLOBAL.aceptar"),
-                      });
-                    },
-                    (err) => {
-                      Swal.fire({
-                        icon: "error",
-                        title: this.translate.instant(
-                          "admision.titulo_notificacion_error"
-                        ),
-                        text: this.translate.instant(
-                          "admision.desc_notificacion_error"
-                        ),
-                        confirmButtonText:
-                          this.translate.instant("GLOBAL.aceptar"),
-                      });
-                    }
-                  );
-              }
-            }
+      const options: Intl.DateTimeFormatOptions = { weekday: 'long', year: 'numeric', month: 'long', day: 'numeric' };
+      const fecha_format = hoy.toLocaleDateString('es-ES', options).split(',')[1].replace(' ', '').split('de');
+      const resp: any = await firstValueFrom(this.inscripcionesMidService.get('inscripciones/informacion-complementaria/tercero/' + this.info_persona_id));
+      if (!this.contextoVigente(revision) || !this.puedeNotificar) return;
+      if (Number(resp.Status) !== 200 || !resp.Data?.[0]) throw new Error('Información de contacto no disponible');
+      const info = resp.Data[0];
+      const correos = [info.Correo, info.CorreoAlterno].filter(Boolean);
+      if (!correos.length) throw new Error('Correo no disponible');
+      const body = {
+        Source:
+          "Notificacion test <notificaciones_sga_test@udistrital.edu.co>",
+        Template: "TEST_SGA_inscripcion-observaciones",
+        Destinations: [
+          {
+            Destination: {
+              ToAddresses: correos,
+            },
+            ReplacementTemplateData: {
+              periodo: this.periodo.Nombre,
+              dia: fecha_format[0],
+              mes: fecha_format[1],
+              anio: fecha_format[2],
+              nombre_estudiante: this.aspirante.Nombre,
+              observaciones: this.observacionesDoc,
+              nombre_revisor: this.nombreRevisor,
+              cargo_revisor:
+                "Asistente programa curricular - " +
+                this.proyecto.Nombre,
+              dependencia_revisor: this.proyecto.Nombre,
+              telefono_revisor: this.telefonoDep,
+            },
           },
-          (error: HttpErrorResponse) => { }
-        );
+        ],
+        DefaultTemplateData: {
+          periodo: "escogido",
+          dia: fecha_format[0],
+          mes: fecha_format[1],
+          anio: fecha_format[2],
+          nombre_estudiante: "Aspirante",
+          observaciones: [],
+          nombre_revisor: "",
+          cargo_revisor: "",
+          dependencia_revisor: "",
+          telefono_revisor: "",
+        },
+      };
+
+
+      if (!this.contextoVigente(revision) || !this.puedeNotificar) return;
+      await firstValueFrom(this.notificacionesMidService.post('email/enviar_templated_email', body));
+      if (this.contextoVigente(revision)) {
+        this.popUpManager.showAlert(this.translate.instant('admision.titulo_notificacion_success'), this.translate.instant('admision.desc_notificacion_success'));
+      }
+    } catch {
+      this.popUpManager.showErrorAlert(this.translate.instant('admision.desc_notificacion_error'));
+    } finally {
+      this.notificando = false;
     }
   }
 

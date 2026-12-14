@@ -164,8 +164,15 @@ button-disabled {
   left: 0;
   width: 100%;
   height: 100%;
+  flex-direction: column;
   background-color: rgba(117, 115, 115, 0.5);
   z-index: 1;
+}
+
+.loader-progreso {
+  margin-top: 16px;
+  font-weight: 500;
+  color: white;
 }
 
 .boton-general {

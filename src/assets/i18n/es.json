@@ -948,7 +948,8 @@
     "periodo_academico": "Seleccione el Período Académico",
     "proceso_academico": "Proceso Académico:",
     "proyecto_academico": "Proyecto Curricular:",
-    "nivel_academico": "Nivel Académico:"
+    "nivel_academico": "Nivel Académico:",
+    "sin_permiso_generar": "No cuenta con permisos para generar reportes."
   },
   "evento": {
     "evento": "Evento",
@@ -1658,11 +1659,15 @@
     "ofertar_opcion": "¿Se oferta como opción",
     "parametrizacion_puntaje": "Parametrización puntaje global mínimo",
     "valor_minimo": "Valor mínimo:",
+    "vigencia_anios": "Vigencia (años)",
+    "vigencia_ayuda": "0 o vacío = sin límite",
+    "erro_vigencia": "Ingrese un número entero de años (0 o vacío = sin límite)",
     "listar_aspirantes_proyecto": "Listar aspirantes de proyectos activos",
     "proyecto_sin_aspirantes": "Este proyecto no cuenta con aspirantes",
     "info_lista_proyecto_activos": "Seleccione el período académico (el período actual activo está seleccionado por defecto), seguido por el nivel, para acceder a la lista de proyectos activos en el período seleccionado y a la lista de aspirantes de cada proyecto en el período específicado.",
     "buscar_en_toda_la_tabla": "Buscar en toda la tabla",
     "facultades_error": "Error cargando las facultades",
+    "facultades_no_data": "No se encontraron facultades con proyectos de pregrado disponibles para su usuario.",
     "periodo_error": "Error cargando los periodos",
     "inscripciones_error": "Error buscando los aspirantes inscritos",
     "legalizacion_error": "Error obteniendo los datos de legalización del aspirante",
@@ -1687,6 +1692,10 @@
     "error_tipo_inscripcion": "Ocurrio un error al recuperar los tipos de inscripción",
     "titulo_programa_sin_requisitos": "Programa académico sin requisitos",
     "programa_sin_requisitos": "No se encontraron requisitos de evaluación para este programa académico",
+    "titulo_archivo_invalido": "Archivo con errores",
+    "archivo_sin_lineas": "El archivo está vacío o no contiene líneas válidas.",
+    "carga_snp_exito": "Cargue finalizado: {{guardados}} registro(s) guardado(s), {{omitidos}} ya existía(n).",
+    "carga_snp_error_parcial": "Error al guardar. Se registraron {{guardados}} de {{total}} antes del fallo.",
     "ver_subcriterios": "Ver subcriterios",
     "error_porcentaje_invalido": "Los porcentajes no son válidos porque no suman el 100%.",
     "crear_subcriterio": "Crear subcriterio",
@@ -1740,6 +1749,13 @@
     "enviar_correos": "Enviar solicitud de correos institucionales"
   },
   "cupos": {
+    "desactivar": "Desactivar",
+    "reactivar": "Reactivar",
+    "confirmar_desactivar": "¿Está seguro de desactivar este tipo de cupo?",
+    "confirmar_reactivar": "¿Está seguro de reactivar este tipo de cupo?",
+    "desactivacion_exitosa": "Tipo de cupo desactivado correctamente.",
+    "reactivacion_exitosa": "Tipo de cupo reactivado correctamente.",
+    "error_cambiar_estado": "No fue posible cambiar el estado del tipo de cupo.",
     "aviso_periodo": "Período en el cual se define los cupos de admisión",
     "aviso_periodo_listar": "Período en el cual se va a listar aspirantes",
     "aviso_periodo_actualizar": "Período en el cual desea actualizar estado",
@@ -2809,14 +2825,28 @@
     "inscrito_ob": "Inscrito con observación: ",
     "total": "Total aspirantes: ",
     "acciones": "Acciones",
-    "consultar_general": "Consultar general"
+    "consultar_general": "Consultar general",
+    "acciones_aria": "Menú de acciones de la fila"
   },
   "cargue_snp": {
     "tabla_resumen": "Resumen SNP",
     "total": "Total global:",
     "pendientes": "Pendientes de cargue:",
     "cargados": "Cargados:",
-    "cargar": "Cargar archivo"
+    "cargar": "Cargar archivo",
+    "sin_permiso_cargar": "No tiene permiso para cargar archivos SNP.",
+    "consultar_primero": "Debe realizar primero la consulta para poder cargar el archivo.",
+    "error_estado": "No se pudo procesar el archivo. Verifique los datos consultados e intente de nuevo.",
+    "error_servicio": "Se produjo un error al comunicarse con el servidor. Intente más tarde.",
+    "omitidos_titulo": "Tabla incompleta",
+    "omitidos_aviso": "No se pudo obtener la información de {{omitidos}} aspirante(s). Se omitieron de la tabla.",
+    "errores_adicionales": "… y {{resto}} error(es) más.",
+    "progreso": "Guardando {{hechos}} de {{total}}…",
+    "otros_programas": "{{n}} fila(s) del archivo corresponden a aspirantes que no están inscritos en este programa y periodo; no se procesaron en esta carga.",
+    "cargue_con_avisos": "Cargue finalizado con avisos",
+    "sin_registrar": "{{n}} aspirante(s) enviados no fueron registrados por el servidor.",
+    "areas_sin_cruzar": "{{n}} puntaje(s) por área no se guardaron porque no se pudieron cruzar con los subcriterios configurados del programa ({{detalle}}).",
+    "estado": "Estado"
   },
   "soporte-configuracion": {
     "orden": "Orden",
@@ -2826,6 +2856,9 @@
     "nodata": "No se encontraron históricos"
   },
   "evaluacionPregrado": {
+      "sin_datos_tercero": "(sin datos del tercero)",
+      "sin_datos_tercero_titulo": "Aspirantes sin datos del tercero",
+      "sin_datos_tercero_aviso": "No se pudo obtener los datos de {{n}} aspirante(s) (persona: {{personas}}). Se muestran sin nombre; sus notas sí se consultan.",
     "aspirante": "Evaluación de aspirantes a pregrado",
     "facultades": "Facultades",
     "facultad": "Facultad",

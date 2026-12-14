@@ -906,7 +906,8 @@
         "Acciones": "Actions",
         "SelectNivel": "Select level",
         "SelectTipoInscripcion": "Select inscription type",
-        "SelectEstadoInscripcion": "Selet inscription status"
+        "SelectEstadoInscripcion": "Selet inscription status",
+        "sin_permiso_generar": "You do not have permissions to generate reports."
     },
     "evento": {
         "evento": "Event",
@@ -1619,11 +1620,15 @@
         "ofertar_opcion": "Is it offered as option",
         "parametrizacion_puntaje": "Global score parameterization",
         "valor_minimo": "Minimum value:",
+        "vigencia_anios": "Validity (years)",
+        "vigencia_ayuda": "0 or empty = no limit",
+        "erro_vigencia": "Enter a whole number of years (0 or empty = no limit)",
         "listar_aspirantes_proyecto": "List applicants for active projects",
         "proyecto_sin_aspirantes": "This project does not have applicants",
         "info_lista_proyecto_activos": "Select the academic period (the current active period is selected by default), followed by the level, to access the list of active projects in the selected period and the list of applicants for each project in the specified period.",
         "buscar_en_toda_la_tabla": "search entire table",
         "facultades_error": "Error loading faculties",
+        "facultades_no_data": "No faculties with undergraduate programs available to your user were found.",
         "periodo_error": "Error loading periods",
         "inscripciones_error": "Error searching for registered applicants",
         "legalizacion_error": "Error obtaining the applicant's legalization data",
@@ -1648,6 +1653,10 @@
         "error_tipo_inscripcion": "An error occurred while retrieving registration types",
         "titulo_programa_sin_requisitos": "Academic program without requirements",
         "programa_sin_requisitos": "No assessment requirements found for this academic program",
+        "titulo_archivo_invalido": "File with errors",
+        "archivo_sin_lineas": "The file is empty or contains no valid lines.",
+        "carga_snp_exito": "Upload complete: {{guardados}} record(s) saved, {{omitidos}} already existed.",
+        "carga_snp_error_parcial": "Error while saving. {{guardados}} of {{total}} records were saved before the failure.",
         "titulo_aspirantes_no_encontrados": "No applicants found",
         "aspirantes_oficializados_no_encontrados": "No official candidates found",
         "aspirantes_no_oficializados_no_encontrados": "No unofficial candidates were found",
@@ -1698,6 +1707,13 @@
         "enviar_correos": "Send institutional email request"
     },
     "cupos": {
+        "desactivar": "Deactivate",
+        "reactivar": "Reactivate",
+        "confirmar_desactivar": "Are you sure you want to deactivate this quota type?",
+        "confirmar_reactivar": "Are you sure you want to reactivate this quota type?",
+        "desactivacion_exitosa": "Quota type deactivated successfully.",
+        "reactivacion_exitosa": "Quota type reactivated successfully.",
+        "error_cambiar_estado": "The quota type status could not be changed.",
         "aviso_periodo": "Period in which the admission quotas are defined",
         "aviso_periodo_listar": "Period in which applicants will be listed",
         "aviso_periodo_actualizar": "Period in which you want to update status",
@@ -2701,14 +2717,29 @@
         "matriculado": "Registered: ",
         "no_oficializado": "Not official: ",
         "total": "Total Applicants: ",
-        "acciones": "Actions"
+        "acciones": "Actions",
+        "consultar_general": "General consult",
+        "acciones_aria": "Row actions menu"
     },
     "cargue_snp": {
         "tabla_resumen": "Summary SNP",
         "total": "Total global:",
         "pendientes": "Pending uploads:",
         "cargados": "Loaded:",
-        "cargar": "Upload file"
+        "cargar": "Upload file",
+        "sin_permiso_cargar": "You do not have permission to upload SNP files.",
+        "consultar_primero": "You must search first before uploading the file.",
+        "error_estado": "Could not process the file. Verify the queried data and try again.",
+        "error_servicio": "An error occurred while communicating with the server. Please try later.",
+        "omitidos_titulo": "Incomplete table",
+        "omitidos_aviso": "Could not retrieve information for {{omitidos}} applicant(s). They were excluded from the table.",
+        "errores_adicionales": "… and {{resto}} more error(s).",
+        "progreso": "Saving {{hechos}} of {{total}}…",
+        "otros_programas": "{{n}} row(s) in the file belong to applicants not registered in this program and period; they were not processed in this upload.",
+        "cargue_con_avisos": "Upload finished with warnings",
+        "sin_registrar": "{{n}} submitted applicant(s) were not registered by the server.",
+        "areas_sin_cruzar": "{{n}} area score(s) were not saved because they could not be matched to the program's configured subcriteria ({{detalle}}).",
+        "estado": "Status"
     },
     "soporte-configuracion": {
         "orden": "Order",
@@ -2718,6 +2749,9 @@
         "nodata": "No historical data found"
     },
     "evaluacionPregrado": {
+          "sin_datos_tercero": "(no person data)",
+          "sin_datos_tercero_titulo": "Applicants without person data",
+          "sin_datos_tercero_aviso": "Could not retrieve the data of {{n}} applicant(s) (person: {{personas}}). They are shown without a name; their grades are still queried.",
         "aspirante": "Undergraduate applicant evaluation",
         "facultades": "Faculties",
         "facultad": "Faculty",

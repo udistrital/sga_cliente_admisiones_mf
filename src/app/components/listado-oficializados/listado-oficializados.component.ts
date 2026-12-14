@@ -1,4 +1,6 @@
-import { Component, ViewChild } from '@angular/core';
+import { Component, ViewChild, inject } from '@angular/core';
+import { finalize } from 'rxjs';
+import { AccesoConfiguracionAdmisionService, PERMISOS_CONFIGURACION } from 'src/app/services/acceso-configuracion-admision.service';
 import { MatTableDataSource } from '@angular/material/table'; // Import the MatTableDataSource class
 import { InscripcionService } from 'src/app/services/inscripcion.service';
 import { OikosService } from 'src/app/services/oikos.service';
@@ -27,6 +29,12 @@ import { NewNuxeoService } from 'src/app/services/new_nuxeo.service';
     standalone: false
 })
 export class ListadoOficializadosComponent {
+  readonly acceso = inject(AccesoConfiguracionAdmisionService).crear(PERMISOS_CONFIGURACION.listadoOficializados);
+  get puedeConsultar(): boolean { return this.acceso.permite('ver_listado_oficializados'); }
+  get puedeDescargar(): boolean { return this.puedeConsultar && this.acceso.permite('ver_reporte_oficializados'); }
+  get puedeSolicitarCorreos(): boolean { return this.puedeConsultar && this.acceso.permite('solicitar_correos_oficializados'); }
+  descargando = false;
+  solicitandoCorreos = false;
 
   //tab
   cambiotab: boolean = false;
@@ -161,14 +169,18 @@ export class ListadoOficializadosComponent {
 
 
   async generarBusqueda() {
+    if (!this.acceso.validar('ver_listado_oficializados') || this.loading || !this.periodo) return;
+    try {
     // this.loadData();
     this.loading = true;
     const fechaActual = new Date();
     let actividades: any[] = [];
     const eventos: any = await this.consultarCalendarioByperiodo(this.periodo)
     for (const evento of eventos) {
+      if (!this.puedeConsultar) return;
       if (evento.Nivel == 1) {
         const res: any = await this.consultarCalendarioAcademico(evento.Id);
+        if (!this.puedeConsultar) return;
         console.log(res)
         const data = res.Data[0].proceso
         for (const item of data) {
@@ -196,6 +208,11 @@ export class ListadoOficializadosComponent {
       }
     }
     this.loading = false;
+    } catch (error) {
+      console.error('Error al consultar el calendario de oficializados', error);
+    } finally {
+      this.loading = false;
+    }
   }
 
   formatearFecha(dateString: string): string {
@@ -245,7 +262,11 @@ export class ListadoOficializadosComponent {
   }
 
   async listarAspirantes() {
+    if (!this.acceso.validar('ver_listado_oficializados') || this.loading || !this.periodo) return;
+    try {
     this.loading = true;
+    this.datasourceOficializado.data = [];
+    this.datasourceNoOficializados.data = [];
     let aspirantesOficializados: any[] = [];
     let aspirantesNoOficializados: any[] = [];
     const facultades: any = await this.cargarFacultades();
@@ -254,9 +275,11 @@ export class ListadoOficializadosComponent {
       const proyectos = facultad.Opciones
       if(proyectos != null){
         for (const proyecto of proyectos) {
+          if (!this.puedeConsultar) return;
           const inscripcionesMatriculadas: any = await this.recuperarInscripciones(11, this.periodo, proyecto.Id, this.tipoCupo)
-           if (Object.keys(inscripcionesMatriculadas[0]).length != 0) {
+           if (inscripcionesMatriculadas?.[0] && Object.keys(inscripcionesMatriculadas[0]).length != 0) {
             for (const inscripcion of inscripcionesMatriculadas) {
+              if (!this.puedeConsultar) return;
               if(inscripcion.PersonaId != undefined){
                 const persona: any = await this.consultarTercero(inscripcion.PersonaId)
                 console.log(persona)
@@ -278,9 +301,11 @@ export class ListadoOficializadosComponent {
             }
           }
   
+          if (!this.puedeConsultar) return;
           const inscripcionesNoOficializadas: any = await this.recuperarInscripciones(12, this.periodo, proyecto.Id, this.tipoCupo)
-          if (Object.keys(inscripcionesNoOficializadas[0]).length != 0) {
+          if (inscripcionesNoOficializadas?.[0] && Object.keys(inscripcionesNoOficializadas[0]).length != 0) {
             for (const inscripcion of inscripcionesNoOficializadas) {
+              if (!this.puedeConsultar) return;
               const persona: any = await this.consultarTercero(inscripcion.PersonaId)
               const itemBody = {
                 facultad: facultad.Nombre,
@@ -302,6 +327,7 @@ export class ListadoOficializadosComponent {
       
     }
 
+    if (!this.puedeConsultar) return;
     if (aspirantesOficializados.length > 0) {
       this.datasourceOficializado = new MatTableDataSource(aspirantesOficializados);
       this.datasourceOficializado.paginator = this.paginator1;
@@ -322,6 +348,11 @@ export class ListadoOficializadosComponent {
     this.loading = false;
     console.log(aspirantesOficializados)
     console.log(aspirantesNoOficializados)
+    } catch (error) {
+      console.error('Error al consultar aspirantes oficializados', error);
+    } finally {
+      this.loading = false;
+    }
   }
 
   cargarFacultades() {
@@ -402,7 +433,12 @@ export class ListadoOficializadosComponent {
   }
 
   descargarListadoOficializados(estado:number){
-    this.sgaAdmisionesMidService.get(`admision/listadooficializados/${this.periodo}/1/${estado}`).subscribe((res: any) => {
+    if (!this.acceso.validar('ver_listado_oficializados') || !this.acceso.validar('ver_reporte_oficializados')
+      || this.loading || this.descargando || !this.periodo || ![11, 12].includes(estado)) return;
+    this.descargando = true;
+    this.sgaAdmisionesMidService.get(`admision/listadooficializados/${this.periodo}/1/${estado}`)
+      .pipe(finalize(() => { this.descargando = false; })).subscribe({ next: (res: any) => {
+      if (!this.puedeDescargar) return;
       if (res.Status === 200 && res.Success === true ){
         const base64String = res.Data.Pdf;
         this.downloadPdf(base64String);
@@ -411,10 +447,13 @@ export class ListadoOficializadosComponent {
         console.error("Error en la consulta de listado oficializados")
       }
 
-    });
+    }, error: error => {
+      console.error('Error al descargar el listado de oficializados', error);
+    } });
   }
 
   downloadPdf(resBase64String: string) {
+    if (!this.puedeDescargar) return;
     const base64String: string = resBase64String;
     const byteCharacters = atob(base64String);
     const byteNumbers = new Array(byteCharacters.length);
@@ -427,6 +466,8 @@ export class ListadoOficializadosComponent {
   }
 
   solicitudCorreos(){
+    if (!this.acceso.validar('ver_listado_oficializados') || !this.acceso.validar('solicitar_correos_oficializados')
+      || this.loading || this.solicitandoCorreos || !this.periodo) return;
     const fechaActual = new Date().toISOString(); 
     const date = new Date();
     const yearMonthDay = `${date.getFullYear()}-${(date.getMonth() + 1).toString().padStart(2, '0')}-${date.getDate().toString().padStart(2, '0')}`;
@@ -445,9 +486,10 @@ export class ListadoOficializadosComponent {
       "SolicitudPadreId": null
     }
    
-    this.solicitudesServices.post('solicitud', data).subscribe((response:any) => {
-
-    });
+    this.solicitandoCorreos = true;
+    this.solicitudesServices.post('solicitud', data)
+      .pipe(finalize(() => { this.solicitandoCorreos = false; }))
+      .subscribe({ error: error => { console.error('Error al solicitar correos institucionales', error); } });
   }
 
 

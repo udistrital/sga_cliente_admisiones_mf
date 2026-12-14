@@ -1,3 +1,5 @@
+import { inject } from '@angular/core';
+import { AccesoConfiguracionAdmisionService, PERMISOS_CONFIGURACION } from 'src/app/services/acceso-configuracion-admision.service';
 import { Criterio } from "src/app/models/admision/criterio";
 import { Component, OnChanges } from "@angular/core";
 import { Input, Output, EventEmitter } from "@angular/core";
@@ -18,7 +20,6 @@ import {
 import { EvaluacionInscripcionService } from "src/app/services/evaluacion_inscripcion.service";
 import { ProyectoAcademicoService } from "src/app/services/proyecto_academico.service";
 import { PopUpManager } from "../../../managers/popUpManager";
-import { NivelFormacion } from "src/app/models/proyecto_academico/nivel_formacion";
 import { ImplicitAutenticationService } from "src/app/services/implicit_autentication.service";
 import { MatTableDataSource } from "@angular/material/table";
 import { OikosService } from "src/app/services/oikos.service";
@@ -38,6 +39,7 @@ import { SeleccionPrograma } from 'src/app/models/proyecto_academico/filtros-pro
     standalone: false
 })
 export class CriterioAdmisionComponent implements OnChanges {
+  readonly acceso = inject(AccesoConfiguracionAdmisionService).crear(PERMISOS_CONFIGURACION.criteriosProyecto);
   @Input("criterios_select")
   set name(inscripcion_id: number) {
     this.inscripcion_id = inscripcion_id;
@@ -101,7 +103,6 @@ export class CriterioAdmisionComponent implements OnChanges {
   proyectos: any;
   criterios: any;
   periodos: any = [];
-  niveles!: NivelFormacion[];
 
   show_icfes = false;
   show_profile = false;
@@ -157,7 +158,6 @@ export class CriterioAdmisionComponent implements OnChanges {
     private userService: UserService,
     private parametrosService: ParametrosService,
     private evaluacionService: EvaluacionInscripcionService,
-    private admisiones: EvaluacionInscripcionService,
     private sgaMidAdmisiones: SgaAdmisionesMid,
     private autenticationService: ImplicitAutenticationService,
     private oikosService: OikosService,
@@ -177,7 +177,6 @@ export class CriterioAdmisionComponent implements OnChanges {
     this.data = [];
     this.porcentajeTotal = 0;
     this.porcentajeSubcriterioTotal = 0;
-    this.nivel_load();
     this.loadData();
     this.loadCriterios();
     this.updateNextSelectAvailability();
@@ -243,23 +242,6 @@ export class CriterioAdmisionComponent implements OnChanges {
 
   buttonedit(row: any): void {
     row.mostrarBotones = !row.mostrarBotones;
-  }
-
-  nivel_load() {
-    this.projectService.get("nivel_formacion?limit=0").subscribe(
-      // (response: NivelFormacion[]) => {
-      (response: any) => {
-        this.niveles = response.filter(
-          (nivel: any) =>
-            nivel.Nombre == "Posgrado"
-        );
-      },
-      (error) => {
-        this.popUpManager.showErrorToast(
-          this.translate.instant("ERROR.general")
-        );
-      }
-    );
   }
 
   cargarPeriodo() {
@@ -336,6 +318,7 @@ export class CriterioAdmisionComponent implements OnChanges {
   }
 
   onCriteriosChange() {
+    if (!this.acceso.validar('asignar_criterios_admision')) return;
     this.viewtab();
   }
 
@@ -482,8 +465,8 @@ export class CriterioAdmisionComponent implements OnChanges {
                 const valorMinimo_aux = element.PuntajeMinimoExamenEstado;
                 this.valorMinimo = valorMinimo_aux;
               }
-              if (element.PorcentajeEspecifico){
-                this.vigencia = JSON.parse( element.PorcentajeEspecifico).vigencia;
+              if (criterio_aux.ExamenEstado) {
+                this.vigencia = this.leerPorcentajeEspecifico(element.PorcentajeEspecifico).vigencia ?? 0;
               }
 
               criterio_aux.Subcriterios.forEach((sub: any) => {
@@ -669,7 +652,7 @@ export class CriterioAdmisionComponent implements OnChanges {
             );
             this.criterios.forEach((criterio: any) => {
               criterio["Porcentaje"] = 0;
-              this.admisiones
+              this.evaluacionService
                 .get(
                   "requisito?limit=0&query=Activo:true,RequisitoPadreId.Id:" +
                   criterio.Id
@@ -725,9 +708,6 @@ export class CriterioAdmisionComponent implements OnChanges {
       case "info_entrevista":
         this.preinscripcion = true;
         break;
-      case "info_entrevista":
-        this.show_icfes = false;
-        break;
       default:
         this.show_icfes = false;
         break;
@@ -741,7 +721,7 @@ export class CriterioAdmisionComponent implements OnChanges {
       this.selectTipo = false;
       this.criterioEsExamenEstado = false;
       this.valorMinimo = 0;
-      this.guardar({ confirm: false });
+      if (this.acceso.permite('asignar_criterios_admision')) this.guardar({ confirm: false });
     } else {
       this.criterio_selected.forEach((criterio: any) => {
         if (criterio.ExamenEstado) {
@@ -767,7 +747,7 @@ export class CriterioAdmisionComponent implements OnChanges {
         this.createTable(this.criterio_selected[i]);
         this.selectTipoIcfes = true;
       }
-      this.guardar({ confirm: false });
+      if (this.acceso.permite('asignar_criterios_admision')) this.guardar({ confirm: false });
     }
   }
 
@@ -863,6 +843,7 @@ export class CriterioAdmisionComponent implements OnChanges {
   }
 
   async guardarSubcriterio(criterio: Criterio) {
+    if (!this.acceso.validar('asignar_criterios_admision')) return;
     this.calcularPorcentajeTotalSubcriterio();
     if (this.porcentajeSubcriterioTotal != 100) {
       this.popUpManager.showErrorToast(
@@ -875,13 +856,13 @@ export class CriterioAdmisionComponent implements OnChanges {
           this.proyectos_selected +
           ",PeriodoId:" +
           this.periodo.Id +
-          ",Activo:true&limit=0"
+          "&limit=0"
         )
         .subscribe(
           (res: any) => {
             const r = <any>res;
             if (res !== null && r.Type !== "error") {
-              if (res.length >= 1) {
+              if (res.length >= 1 && Object.keys(res[0]).length > 0) {
                 for (let j = 0; j < this.dataSource.data.length; j++) {
                   for (let i = 0; i < res.length; i++) {
                     if (criterio.Id == r[i].RequisitoId.Id) {
@@ -901,7 +882,11 @@ export class CriterioAdmisionComponent implements OnChanges {
                       }
                       this.areas = {};
                       this.areas.areas = objectConcat;
-                      this.areas.vigencia = this.vigencia;
+                      // la vigencia es de la fila del examen de Estado: se conserva la que ya tenga esta fila
+                      const vigenciaFila = this.leerPorcentajeEspecifico(requisitoPut.PorcentajeEspecifico).vigencia;
+                      if (vigenciaFila !== undefined) {
+                        this.areas.vigencia = vigenciaFila;
+                      }
                       requisitoPut.PorcentajeEspecifico = JSON.stringify(
                         this.areas,
                       );
@@ -930,6 +915,7 @@ export class CriterioAdmisionComponent implements OnChanges {
   }
 
   async guardar(settings: { confirm: boolean } = { confirm: true }) {
+    if (!this.acceso.validar('asignar_criterios_admision')) return;
     if (this.calcularPorcentaje() !== 100 && settings.confirm) {
       if (settings.confirm) {
         this.popUpManager.showErrorToast(
@@ -949,9 +935,10 @@ export class CriterioAdmisionComponent implements OnChanges {
           )
           .subscribe(
             (res: any) => {
+              try {
               const r = <any>res;
               if (res !== null && r.Type !== "error") {
-                if (res.length > 1) {
+                if (res.length >= 1 && Object.keys(res[0]).length > 0) {
                   for (let i = 0; i < r.length; i++) {
                     let contieneId = this.dataSource.data.some(
                       (objeto) => objeto.Id === r[i].RequisitoId.Id
@@ -971,6 +958,7 @@ export class CriterioAdmisionComponent implements OnChanges {
                         var requisitoPut = r[i];
                         requisitoPut.PorcentajeGeneral =
                           +this.dataSource.data[j].Porcentaje;
+                        this.aplicarVigencia(requisitoPut, this.dataSource.data[j].Id);
                         existe = true;
                         break;
                       }
@@ -990,7 +978,9 @@ export class CriterioAdmisionComponent implements OnChanges {
                   }
                 }
               }
+              } finally {
               this.loading = false;
+              }
             },
             (error: HttpErrorResponse) => {
               console.error(error);
@@ -1012,14 +1002,15 @@ export class CriterioAdmisionComponent implements OnChanges {
               proyecto.Id +
               ",PeriodoId:" +
               this.periodo.Id +
-              ",Activo:true&limit=0"
+              "&limit=0"
             )
             .subscribe(
               (res: any) => {
+                try {
                 this.proyectos_selected = proyecto.Id;
                 const r = <any>res;
                 if (res !== null && r.Type !== "error") {
-                  if (res.length > 1) {
+                  if (res.length >= 1 && Object.keys(res[0]).length > 0) {
                     for (let j = 0; j < this.dataSource.data.length; j++) {
                       let existe = false;
 
@@ -1028,6 +1019,7 @@ export class CriterioAdmisionComponent implements OnChanges {
                           var requisitoPut = r[i];
                           requisitoPut.PorcentajeGeneral =
                             +this.dataSource.data[j].Porcentaje;
+                          this.aplicarVigencia(requisitoPut, this.dataSource.data[j].Id);
                           existe = true;
                           break;
                         }
@@ -1047,7 +1039,9 @@ export class CriterioAdmisionComponent implements OnChanges {
                     }
                   }
                 }
+                } finally {
                 this.loading = false;
+                }
               },
               (error: HttpErrorResponse) => {
                 console.error(error);
@@ -1066,7 +1060,34 @@ export class CriterioAdmisionComponent implements OnChanges {
     }
   }
 
+  // --- Vigencia del examen de Estado (años; 0 o vacío = sin límite) ---
+  get vigenciaValida(): boolean {
+    return /^[0-9]*$/.test(String(this.vigencia ?? "").trim());
+  }
+
+  private leerPorcentajeEspecifico(valor: any): any {
+    try {
+      const obj = typeof valor === "string" ? JSON.parse(valor || "{}") : valor;
+      return obj && typeof obj === "object" ? obj : {};
+    } catch {
+      return {};
+    }
+  }
+
+  // Escribe la vigencia en el PorcentajeEspecifico de la fila del criterio marcado como examen de Estado,
+  // conservando lo que ya tenga (areas). Sin vigencia y sin valor previo no se añade nada ("{}" sigue igual).
+  private aplicarVigencia(requisito: any, criterioId: any): void {
+    const criterio = (this.criterios || []).find((c: any) => c.Id == criterioId);
+    if (!criterio?.ExamenEstado || !this.vigenciaValida) return;
+    const especifico = this.leerPorcentajeEspecifico(requisito.PorcentajeEspecifico);
+    const vigencia = String(this.vigencia ?? "").trim() === "" ? 0 : Number(this.vigencia);
+    if (vigencia === 0 && especifico.vigencia === undefined) return;
+    especifico.vigencia = vigencia;
+    requisito.PorcentajeEspecifico = JSON.stringify(especifico);
+  }
+
   private requisitoPost(i: number, confirm: boolean = true) {
+    if (!this.acceso.validar('asignar_criterios_admision')) return;
     const requisitoPost: any = {};
     requisitoPost.Id = 0;
     requisitoPost.ProgramaAcademicoId = this.proyectos_selected;
@@ -1075,6 +1096,7 @@ export class CriterioAdmisionComponent implements OnChanges {
     requisitoPost.RequisitoId = { Id: this.dataSource.data[i].Id };
     requisitoPost.Activo = true;
     requisitoPost.PorcentajeEspecifico = "{}";
+    this.aplicarVigencia(requisitoPost, this.dataSource.data[i].Id);
     requisitoPost.OfertarOpcion2 = this.ofertarOpcion2.value.opcion;
     requisitoPost.OfertarOpcion3 = this.ofertarOpcion3.value.opcion;
     requisitoPost.PuntajeMinimoExamenEstado = Number(this.valorMinimo);
@@ -1128,6 +1150,7 @@ export class CriterioAdmisionComponent implements OnChanges {
   }
 
   private requisitoPut(requisitoPut: any, confirm: boolean = true) {
+    if (!this.acceso.validar('asignar_criterios_admision')) return;
     this.evaluacionService
       .put("requisito_programa_academico", requisitoPut)
       .subscribe(
@@ -1210,11 +1233,11 @@ export class CriterioAdmisionComponent implements OnChanges {
   openSubcriteriosDialog(criterio: any): void {
     const dialogRef = this.dialog.open(SubcriteriosDialogComponent, {
       width: "600px",
-      data: { subcriterios: criterio.Subcriterios, title: criterio.Criterio },
+      data: { subcriterios: criterio.Subcriterios, title: criterio.Criterio, acceso: this.acceso },
     });
 
     dialogRef.afterClosed().subscribe((result) => {
-      if (result) {
+      if (result && this.acceso.validar('asignar_criterios_admision')) {
         criterio.Subcriterios = result;
         this.dataSubcriterios = result;
         this.guardarSubcriterio(criterio);

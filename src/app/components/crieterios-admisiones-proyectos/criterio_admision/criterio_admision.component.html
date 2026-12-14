@@ -3,7 +3,7 @@
     <h2>{{ "admision.criterios_proyectos" | translate }}</h2>
     @if (!(show_profile || show_icfes)) {
       <div>
-        <app-filtros-programa [periodos]="periodos" [periodoInicial]="periodo" [nivelesPermitidos]="['POS']"
+        <app-filtros-programa [periodos]="periodos" [periodoInicial]="periodo" [nivelesPermitidos]="['POS', 'PRE']"
           [seleccionActual]="seleccionFiltros"
         (seleccion)="seleccionarPrograma($event)"></app-filtros-programa>
         <!-- select criterios -->
@@ -12,7 +12,7 @@
           <mat-select [formControl]="Campo2Control" [(ngModel)]="criterio_selected" (selectionChange)="onCriteriosChange()"
             [disabled]="loading || !proyectos_selected" multiple>
             @for (item of criterios; track item) {
-              <mat-option [value]="item">
+              <mat-option [disabled]="!acceso.permite('asignar_criterios_admision')" [value]="item">
                 {{ item.Nombre }}
               </mat-option>
             }
@@ -28,7 +28,7 @@
           <h3>{{ "admision.parametrizacion_puntaje" | translate }}</h3>
           <mat-form-field class="form-field">
             <mat-label>{{ "admision.valor_minimo" | translate }}</mat-label>
-            <input matInput [(ngModel)]="valorMinimo" required pattern="^[1-9][0-9]*$" />
+            <input [readonly]="!acceso.permite('asignar_criterios_admision')" matInput [(ngModel)]="valorMinimo" required pattern="^[1-9][0-9]*$" />
             @if (Campo2Control.hasError('required')) {
               <mat-error>
                 {{ "admision.erro_selec_criterio" | translate }}
@@ -45,16 +45,12 @@
         @if (criterioEsExamenEstado) {
           <h3>{{ "admision.vigencia" | translate }}</h3>
           <mat-form-field class="form-field">
-            <mat-label>{{ "admision.valor_minimo" | translate }}</mat-label>
-            <input matInput [(ngModel)]="vigencia" required pattern="^[1-9][0-9]*$" />
-            @if (Campo2Control.hasError('required')) {
+            <mat-label>{{ "admision.vigencia_anios" | translate }}</mat-label>
+            <input [readonly]="!acceso.permite('asignar_criterios_admision')" matInput [(ngModel)]="vigencia" #vigenciaModel="ngModel" pattern="^[0-9]*$" />
+            <mat-hint>{{ "admision.vigencia_ayuda" | translate }}</mat-hint>
+            @if (vigenciaModel.hasError('pattern')) {
               <mat-error>
-                {{ "admision.erro_selec_criterio" | translate }}
-              </mat-error>
-            }
-            @if (Campo2Control.hasError('pattern')) {
-              <mat-error>
-                {{ "admision.erro_valor_minimo" | translate }}
+                {{ "admision.erro_vigencia" | translate }}
               </mat-error>
             }
           </mat-form-field>
@@ -86,7 +82,7 @@
                   <td mat-cell *matCellDef="let row">
                     <mat-form-field>
                       <mat-label>{{ "admision.porcentaje" | translate }}</mat-label>
-                      <input matInput type="number" [(ngModel)]="row.Porcentaje" />
+                      <input [readonly]="!acceso.permite('asignar_criterios_admision')" matInput type="number" [(ngModel)]="row.Porcentaje" />
                     </mat-form-field>
                   </td>
                 </ng-container>
@@ -126,10 +122,12 @@
               </div>
               <br />
               <div style="text-align: center; margin: 0 auto">
-                <button mat-flat-button color="accent" type="button" (click)="guardar()"
+                @if (acceso.permite('asignar_criterios_admision')) {
+                  <button mat-flat-button color="accent" type="button" (click)="guardar()"
                   [disabled]="calcularPorcentaje() !== 100">
                   {{ "GLOBAL.guardar" | translate }}
                 </button>
+                }
               </div>
             </div>
           }

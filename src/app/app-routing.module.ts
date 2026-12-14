@@ -18,7 +18,6 @@ import { DefSuiteInscripProgramaComponent } from './components/suite-programa/de
 import { ListadoHistoricoComponent } from './components/listado-historico/listado-historico.component';
 import { LiquidacionRecibosComponent } from './components/liquidacion-recibos/liquidacion-recibos.component';
 import { LiquidacionRecibosComponent as LiquidacionPregrado } from './components/liquidacion/liquidacion-recibos/liquidacion-recibos.component';
-import { CodificacionModule } from './components/codificacion-module/codificacion.module';
 import { ListaProyectosAspirantesComponent } from './components/lista-proyectos-aspirantes/lista-proyectos-aspirantes.component';
 import { LiquidacionHistoricoComponent } from './components/liquidacion/liquidacion-historico/liquidacion-historico.component';
 import { SoporteConfiguracionComponent } from './components/soporte-configuracion/soporte-configuracion.component';
@@ -30,37 +29,48 @@ import { ListadosOficializadosComponent } from './components/listados-oficializa
 import { ListadoOficializadosComponent } from './components/listado-oficializados/listado-oficializados.component';
 import { ListadoAdmitidosComponent } from './components/listado-admitidos/listado-admitidos/listado-admitidos.component';
 import { PreinscripcionProyectosCurricularesComponent } from './components/preinscripcion-proyectos-curriculares/preinscripcion-proyectos-curriculares.component';
-import { ListaTipoInscripcionComponent } from './components/tipo-inscripcion/lista-tipo-inscripcion/lista-tipo-inscripcion.component';
-import { CreacionTipoInscipcionComponent } from './components/tipo-inscripcion/creacion-tipo-inscipcion/creacion-tipo-inscipcion.component';
-import { ListaTipoCuposComponent } from './components/tipo-cupos/lista-tipo-cupos/lista-tipo-cupos.component';
-import { CreacionTipoCuposComponent } from './components/tipo-cupos/creacion-tipo-cupos/creacion-tipo-cupos.component';
+import { TipoInscripcionComponent } from './components/tipo-inscripcion/tipo-inscripcion.component';
+import { TipoCuposComponent } from './components/tipo-cupos/tipo-cupos.component';
 import { ReportesComponent } from './components/reportes/reportes.component';
 import { AuthGuard } from 'src/_guards/auth.guard';
+import { CodificacionComponent } from './components/codificacion-module/components/codificacion/codificacion.component';
+import { ReporteCodificacionComponent } from './components/codificacion-module/components/reporte-codificacion/reporte-codificacion.component';
 
 const rawRoutes: Routes = [
   {
-    path: "codificacion", // cambiar la ruta del modulo
-    loadChildren: () => import ('./components/codificacion-module/codificacion.module').then(m => m.CodificacionModule),
+    path: 'codificacion/crear',
+    component: CodificacionComponent,
+    data: { configuracionAdmision: true, requiereEscritura: false, menuUrl: '/admisiones/codificacion/crear' },
+  },
+  {
+    path: 'codificacion/reporte',
+    component: ReporteCodificacionComponent,
+    data: { configuracionAdmision: true, requiereEscritura: false, menuUrl: '/admisiones/codificacion/reporte' },
   },
   {
     path:"administrar-criterios", 
-    component: AdministradorCriteriosComponent
+    component: AdministradorCriteriosComponent,
+    data: { configuracionAdmision: true, menuUrl: '/admisiones/administrar-criterios' },
   },
   {
     path:"criterios", 
-    component: CriterioAdmisionComponent
+    component: CriterioAdmisionComponent,
+    data: { configuracionAdmision: true, menuUrl: '/admisiones/criterios' },
   },
   {
     path:"asignacion-cupos", 
-    component: AsignacionCuposComponent
+    component: AsignacionCuposComponent,
+    data: { configuracionAdmision: true, requiereEscritura: false, menuUrl: '/admisiones/asignacion-cupos' },
   },
   {
     path:"asignacion-cupos/comentarios-cupos", 
-    component: ComentariosCuposComponent
+    component: ComentariosCuposComponent,
+    data: { configuracionAdmision: true, requiereEscritura: false, menuUrl: '/admisiones/asignacion-cupos' },
   },
   {
     path:"evaluacion-documentos-inscritos", 
-    component: EvaluacionDocumentosInscritosComponent
+    component: EvaluacionDocumentosInscritosComponent,
+    data: { configuracionAdmision: true, requiereEscritura: false, menuUrl: '/admisiones/evaluacion-documentos-inscritos' },
   },
   {
     path:"administracion-cuenta", 
@@ -68,15 +78,25 @@ const rawRoutes: Routes = [
   },
   {
    path:"evaluacion-aspirantes", 
-    component: EvaluacionAspirantesComponent
+    component: EvaluacionAspirantesComponent,
+    data: { configuracionAdmision: true, requiereEscritura: false, menuUrl: '/admisiones/evaluacion-aspirantes' },
   },
     {
     path:"evaluacion-aspirantes-pregrado", 
-    component: EvalucionAspirantePregradoComponent
+    component: EvalucionAspirantePregradoComponent,
+    data: { configuracionAdmision: true, requiereEscritura: false, menuUrl: '/admisiones/evaluacion-aspirantes-pregrado' },
   },
   {
-    path:"listado-aspirantes", 
-    component: ListadoAspiranteComponent
+    path: 'evaluacion-aspirantes-pregrado/evaluar',
+    component: EvaluacionAspirantesComponent,
+    data: { configuracionAdmision: true, requiereEscritura: false, evaluacionPregrado: true, menuUrl: '/admisiones/evaluacion-aspirantes-pregrado' },
+  },
+  {
+    path:"listado-aspirantes",
+    component: ListadoAspiranteComponent,
+    data: {
+      menuUrl: '/admisiones/listado-aspirantes',
+    },
   },
   {
     path:"lista-proyectos-aspirantes", 
@@ -84,7 +104,8 @@ const rawRoutes: Routes = [
   },
   {
     path:"asignar-descuento-documento", 
-    component: AsignarDocumentosDescuentosComponent
+    component: AsignarDocumentosDescuentosComponent,
+    data: { configuracionAdmision: true, menuUrl: '/admisiones/asignar-descuento-documento' },
   },
   {
     path:"transferencias/:process", 
@@ -97,6 +118,7 @@ const rawRoutes: Routes = [
   {
     path:"suite-programa", 
     component: DefSuiteInscripProgramaComponent,
+    data: { configuracionAdmision: true, menuUrl: '/admisiones/suite-programa' },
   },
   {
     path:"liquidacion-recibos-posgrado", 
@@ -110,16 +132,28 @@ const rawRoutes: Routes = [
     path:"liquidacion-historico", 
     component: LiquidacionHistoricoComponent,
   },
-    {path:"reportes-inscritos", 
+  {
+    path: 'reportes-inscritos',
     component: RepotesInscripcionesComponent,
+    data: {
+      menuUrl: '/admisiones/reportes-inscritos',
+      configuracionAdmision: true,
+      requiereEscritura: false,
+    },
   },
   {
-    path:"listado-pregrado", 
+    path: 'listado-pregrado',
     component: ListadoAspirantesPregradoComponent,
+    data: {
+      menuUrl: '/admisiones/listado-pregrado',
+    },
   },
   {
-    path:"snp", 
+    path: 'snp',
     component: CargueSnpComponent,
+    data: {
+      menuUrl: '/admisiones/snp',
+    },
   },
   {
     path:"listados-oficializados", 
@@ -128,6 +162,11 @@ const rawRoutes: Routes = [
   {
     path:"listado-oficializados", 
     component: ListadoOficializadosComponent,
+    data: { 
+      configuracionAdmision: true, 
+      requiereEscritura: false, 
+      menuUrl: '/admisiones/listado-oficializados' 
+    },
   },
   {
     path:"listado-admitidos", 
@@ -138,24 +177,30 @@ const rawRoutes: Routes = [
     component: PreinscripcionProyectosCurricularesComponent,
   },
   {
-    path:"lista-tipo-inscripcion", 
-    component: ListaTipoInscripcionComponent,
+    path: 'lista-tipo-inscripcion',
+    component: TipoInscripcionComponent,
+    data: {
+      catalogoTiposInscripcion: true,
+      requiereEscritura: false,
+      menuUrl: '/admisiones/lista-tipo-inscripcion',
+    },
   },
   {
-    path:"crear-tipo-inscripcion", 
-    component: CreacionTipoInscipcionComponent,
-  },
-  {
-    path:"lista-tipo-cupos", 
-    component: ListaTipoCuposComponent,
-  },
-  {
-    path:"crear-tipo-cupos", 
-    component: CreacionTipoCuposComponent,
+    path: 'lista-tipo-cupos',
+    component: TipoCuposComponent,
+    data: {
+      catalogoTiposCupos: true,
+      requiereEscritura: false,
+      menuUrl: '/admisiones/lista-tipo-cupos',
+    },
   },
   {
     path:"reportes", 
     component: ReportesComponent,
+    data: { 
+      configuracionAdmision: true, 
+      requiereEscritura: false, 
+      menuUrl: '/admisiones/reportes' },
   },
 ];
 

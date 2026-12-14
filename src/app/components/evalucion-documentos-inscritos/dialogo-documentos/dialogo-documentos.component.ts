@@ -1,3 +1,4 @@
+import { AccesoConfiguracionAdmision, ACCESO_CONFIGURACION_DENEGADO } from 'src/app/services/acceso-configuracion-admision.service';
 import { Component, OnInit, Inject, ViewChild, ElementRef } from '@angular/core';
 import { TranslateService } from '@ngx-translate/core';
 import { MatDialogRef, MAT_DIALOG_DATA } from '@angular/material/dialog';
@@ -14,6 +15,12 @@ import { DomSanitizer, SafeResourceUrl } from '@angular/platform-browser';
 export class DialogoDocumentosComponent implements OnInit {
   @ViewChild('formElement') formElement!: ElementRef;
 
+  get acceso(): AccesoConfiguracionAdmision { return this.data.acceso ?? ACCESO_CONFIGURACION_DENEGADO; }
+  get puedeGuardar(): boolean {
+    return !this.observando && this.acceso.permite('ver_evaluacion_documentos_inscritos')
+      && this.acceso.permite('guardar_revision_documentos_inscritos');
+  }
+  confirmando = false;
   revisionForm!: FormGroup;
   tabName: string = "";
   documento: any;
@@ -80,6 +87,7 @@ export class DialogoDocumentosComponent implements OnInit {
   }
 
   guardarRevision(accion:any) {
+    if (this.confirmando || !this.puedeGuardar || !this.acceso.validar('guardar_revision_documentos_inscritos')) return;
     switch (accion) {
       case "NoAprueba":
         this.revisionForm.patchValue({
@@ -96,9 +104,10 @@ export class DialogoDocumentosComponent implements OnInit {
         break;
     }
     if (this.revisionForm.valid) {
+      this.confirmando = true;
       this.popUpManager.showConfirmAlert(this.translate.instant('admision.seguro_revision')).then(
         ok => {
-          if (ok.value) {
+          if (ok.value && this.puedeGuardar) {
             const data = {
               metadata: this.revisionForm.value,
               folderOrTag: this.data.documento.carpeta || ""
@@ -111,7 +120,7 @@ export class DialogoDocumentosComponent implements OnInit {
             });
           }
         }
-      )
+      ).finally(() => { this.confirmando = false; });
     } else {
       this.popUpManager.showErrorAlert(this.translate.instant('GLOBAL.observacion_requerida'))
     }
