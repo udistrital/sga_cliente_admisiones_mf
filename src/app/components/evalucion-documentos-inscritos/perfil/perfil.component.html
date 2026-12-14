@@ -46,6 +46,12 @@
       </div>
 
       @if (suiteLoaded) {
+        @if (isLoadingSections()) {
+          <div class="alert warning margin-y">
+            <mat-icon class="icon">hourglass_top</mat-icon>
+            <span>{{ "GLOBAL.cargando" | translate }}</span>
+          </div>
+        }
         <div>
           <mat-accordion multi>
             <mat-expansion-panel [expanded]="true" hideToggle>

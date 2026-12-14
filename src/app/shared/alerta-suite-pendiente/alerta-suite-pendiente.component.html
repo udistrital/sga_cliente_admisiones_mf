@@ -1,0 +1,27 @@
+@if (visible) {
+  <div class="alert warning alerta-suite-pendiente" role="alert">
+    <mat-icon class="icon" fontIcon="warning"></mat-icon>
+    <div class="alerta-suite-pendiente__cuerpo">
+      <strong>{{ "admision.suite_pendiente_titulo" | translate }}</strong>
+      <p>
+        {{ "admision.suite_pendiente_mensaje" | translate: { periodo: periodoNombre, total: pendientes.length } }}
+      </p>
+      <ul class="alerta-suite-pendiente__lista">
+        @for (pendiente of pendientes; track pendiente.programaId) {
+          <li>
+            <span class="alerta-suite-pendiente__programa">{{ pendiente.programaNombre }}</span>
+            <span class="alerta-suite-pendiente__tipo">{{ pendiente.tipoInscripcionNombre }}</span>
+            <button
+              type="button"
+              class="alerta-suite-pendiente__accion"
+              (click)="configurar(pendiente)"
+              [attr.aria-label]="'admision.suite_pendiente_configurar_aria' | translate: { programa: pendiente.programaNombre }"
+            >
+              {{ "admision.suite_pendiente_configurar" | translate }}
+            </button>
+          </li>
+        }
+      </ul>
+    </div>
+  </div>
+}

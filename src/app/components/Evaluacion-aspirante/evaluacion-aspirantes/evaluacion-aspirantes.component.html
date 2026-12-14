@@ -3,6 +3,8 @@
     <h2>{{ "admision.evaluacion_aspirantes" | translate }}</h2>
     @if (puedeConsultar) {
 
+    <app-alerta-suite-pendiente [periodo]="periodo" [programaId]="proyectos_selected"></app-alerta-suite-pendiente>
+
     <!-- FORMULARIO -->
     @if (showTab) {
       <section>
