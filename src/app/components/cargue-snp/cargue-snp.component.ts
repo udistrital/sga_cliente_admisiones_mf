@@ -1,21 +1,36 @@
-import { Component, ViewChild } from '@angular/core';
+import { Component, HostListener, OnDestroy, OnInit } from '@angular/core';
 import { FormBuilder, Validators } from '@angular/forms';
-import { MatTableDataSource } from '@angular/material/table';
-import { LangChangeEvent, TranslateService } from '@ngx-translate/core';
+import { PageEvent } from '@angular/material/paginator';
+import { TranslateService } from '@ngx-translate/core';
 import { OikosService } from 'src/app/services/oikos.service';
 import { ParametrosService } from 'src/app/services/parametros.service';
 import { PopUpManager } from 'src/app/managers/popUpManager';
-import { MatStepper } from '@angular/material/stepper';
 import { InscripcionService } from 'src/app/services/inscripcion.service';
 import { EvaluacionInscripcionService } from 'src/app/services/evaluacion_inscripcion.service';
-import { MatSort } from '@angular/material/sort';
-import { MatPaginator } from '@angular/material/paginator';
 import { ProyectoAcademicoService } from 'src/app/services/proyecto_academico.service';
-import { TerceroMidService } from 'src/app/services/sga_tercero_mid.service';
+import { TercerosService } from 'src/app/services/terceros.service';
 import { SgaAdmisionesMid } from 'src/app/services/sga_admisiones_mid.service';
 import { getRolesUsuario } from 'src/utils/auth.util';
 import { PermisosUtils } from 'src/utils/role-permissions';
+import {
+  agruparEnBloques, detalleACsv, ejecutarCargue, ErrorEnvio, FilaArchivo, leerArchivo, Progreso, RespuestaBloque,
+  ResultadoCargue,
+} from './cargue-snp.util';
 
+/** Criterio que se carga con este archivo: 1 = ICFES. */
+const CRITERIO_ICFES = 1;
+/** Filas por petición al MID. El MID acepta hasta 500 y corta por tiempo lo que no alcance a procesar. */
+const TAMANO_BLOQUE = 200;
+/** Filas que se dibujan del detalle del reporte; el archivo CSV trae todas. */
+const MAX_DETALLE_EN_PANTALLA = 200;
+/** Resultados que devuelve como máximo la búsqueda por documento o SNP. */
+const MAX_RESULTADOS_BUSQUEDA = 50;
+const MIN_CARACTERES_BUSQUEDA = 4;
+const MAX_PERSONAS_POR_DOCUMENTO = 5;
+const CATEGORIAS = [
+  'guardadas', 'ya_cargadas', 'no_encontradas', 'pendientes_separacion', 'prefijo_desconocido', 'con_observaciones',
+  'conflicto', 'programa_sin_configuracion', 'documento_ambiguo', 'sin_ficha_icfes', 'fila_invalida', 'error_escritura',
+];
 
 @Component({
     selector: 'ngx-cargue-snp',
@@ -23,13 +38,7 @@ import { PermisosUtils } from 'src/utils/role-permissions';
     styleUrls: ['./cargue-snp.component.scss'],
     standalone: false
 })
-export class CargueSnpComponent {
-  @ViewChild(MatPaginator) paginator!: MatPaginator;
-  @ViewChild(MatSort) sort!: MatSort;
-
-  formulario: boolean = false;
-  dataSource = new MatTableDataSource<any>();
-
+export class CargueSnpComponent implements OnInit, OnDestroy {
   colums: string[] = [
     'Orden',
     'IdentificacionEnExamenEstado',
@@ -42,52 +51,49 @@ export class CargueSnpComponent {
     'Acciones'
   ];
 
+  // Solo el periodo es obligatorio; facultad y programa son filtros de la consulta y de los contadores.
   firstFormGroup = this._formBuilder.group({
-    validatorProyecto: ['', Validators.required],
     validatorPeriodo: ['', Validators.required],
-    validatorFacultad: ['', Validators.required],
+    validatorFacultad: [''],
+    validatorProyecto: [''],
   });
-  secondFormGroup = this._formBuilder.group({
-    secondCtrl: ['', Validators.required],
-  });
-  isLinear = true;
 
-  tiles = [
-    { cols: 3, rows: 1, color: '#03678F', textColor: 'white' },
-    { cols: 1, rows: 2, color: 'white', textColor: 'black' },
-    { cols: 1, rows: 2, color: 'white', textColor: 'black' },
-    { cols: 1, rows: 2, color: 'white', textColor: 'black' },
-  ];
-
-  proyectosCurriculares!: any[];
   periodos!: any[];
   facultades!: any[];
   proyectosPregrado!: any[];
+  proyectosCurriculares: any[] = [];
+  nombreProyecto = new Map<number, string>();
 
-  inscripciones: any = [];
-  inscritosData: any[] = [];
-  requisitoPrograma: any;
-  detallesEvaluacion: any;
+  // Listado paginado en el servidor y contadores de todo el periodo (y programa, si se filtró).
+  filas: any[] = [];
+  consultado = false;
+  totalInscritos = 0;
+  inscritosPendientes = 0;
+  inscritosCargados = 0;
+  pageIndex = 0;
+  pageSize = 10;
+  private cargados = new Set<number>();
+  private filtroConsulta: { periodo: number, programa: number | null } | null = null;
+  private pedidoPagina = 0;
+  private infoTelefonoId: number | null | undefined; // undefined = sin consultar; null = no se pudo resolver
 
-  totalInscritos: any = 0;
-  inscritosPendientes: any = 0;
-  inscritosCargados: any = 0;
+  // Búsqueda de una persona concreta (se resuelve en el servidor)
+  terminoBusqueda = '';
+  modoBusqueda = false;
+  resultadosBusqueda = 0;
+  readonly minCaracteresBusqueda = MIN_CARACTERES_BUSQUEDA;
+  readonly maxResultadosBusqueda = MAX_RESULTADOS_BUSQUEDA;
 
-  loading: boolean = false;
-  progreso: { hechos: number, total: number } | null = null;
+  loading = false;
 
-  // Columnas del archivo SNP (por posición) y la abreviación del subcriterio ICFES que contiene cada una.
-  // El cruce con el catálogo se hace por abreviación, nunca por posición.
-  readonly columnasAreas: { col: number, abreviacion: string }[] = [
-    { col: 11, abreviacion: 'PLC' },
-    { col: 12, abreviacion: 'PMA' },
-    { col: 13, abreviacion: 'PSC' },
-    { col: 14, abreviacion: 'PCN' },
-    { col: 15, abreviacion: 'PIN' },
-  ];
-  // Aspirantes por petición al MID: ~0,3 s por aspirante en pruebas locales, así ~25 filas son unos 8 s por
-  // petición (lejos de un tiempo de espera del gateway) y 150 filas dan 6 avances visibles.
-  readonly tamanoLote = 25;
+  // Cargue en curso y reporte
+  cargando = false;
+  cancelarSolicitado = false;
+  popupAbierto = false;
+  progreso: Progreso | null = null;
+  resultado: ResultadoCargue | null = null;
+  readonly categorias = CATEGORIAS;
+  readonly maxDetalleEnPantalla = MAX_DETALLE_EN_PANTALLA;
 
   readonly opcionesPermisos = ['cargar_snp'];
   permisos: Record<string, boolean> = {};
@@ -102,19 +108,34 @@ export class CargueSnpComponent {
     private evaluacionInscripcionService: EvaluacionInscripcionService,
     private projectService: ProyectoAcademicoService,
     private popUpManager: PopUpManager,
-    private terceroMidService: TerceroMidService,
+    private tercerosService: TercerosService,
     private admisionesMid: SgaAdmisionesMid,
     private permisosUtils: PermisosUtils,
-  ) {
-    this.translate.onLangChange.subscribe((event: LangChangeEvent) => {
-    });
-  }
+  ) {}
 
   async ngOnInit() {
     this.cargarPermisos();
     this.loading = true;
-    await this.cargarSelects();
-    this.loading = false;
+    try {
+      await this.cargarSelects();
+    } catch {
+      // cada servicio que falla ya mostró su aviso
+    } finally {
+      this.loading = false;
+    }
+  }
+
+  ngOnDestroy(): void {
+    // Si se sale de la pantalla en pleno cargue, se termina el bloque en curso y no se envía más.
+    this.cancelarSolicitado = true;
+  }
+
+  @HostListener('window:beforeunload', ['$event'])
+  avisarSalida(event: BeforeUnloadEvent) {
+    if (this.cargando) {
+      event.preventDefault();
+      event.returnValue = '';
+    }
   }
 
   private cargarPermisos(): void {
@@ -133,6 +154,22 @@ export class CargueSnpComponent {
   }
 
   get puedeCargarSnp(): boolean { return this.tienePermiso('cargar_snp'); }
+
+  /** El cargue solo necesita el periodo y el permiso; el programa es solo un filtro de consulta. */
+  get puedeIniciarCargue(): boolean {
+    return this.puedeCargarSnp && !!this.firstFormGroup.get('validatorPeriodo')?.value && !this.cargando;
+  }
+
+  /** Por qué el botón de cargar está deshabilitado (vacío si está habilitado). */
+  get tituloCargar(): string {
+    if (this.cargando) return '';
+    if (!this.puedeCargarSnp) return this.translate.instant('cargue_snp.sin_permiso_cargar');
+    if (!this.firstFormGroup.get('validatorPeriodo')?.value) return this.translate.instant('cargue_snp.seleccione_periodo_cargar');
+    return '';
+  }
+
+  // ---------------------------------------------------------------------------------------------------------------
+  // Selectores
 
   async cargarSelects() {
     await this.cargarPeriodos();
@@ -172,23 +209,27 @@ export class CargueSnpComponent {
     return new Promise((resolve, reject) => {
       this.projectService.get('proyecto_academico_institucion?query=Activo:true,NivelFormacionId:1&sortby=Id&order=asc&limit=0')
         .subscribe((res: any) => {
-          this.proyectosPregrado = res;
+          this.proyectosPregrado = this.listaDeRegistros(res);
+          this.nombreProyecto = new Map<number, string>(this.proyectosPregrado.map((p: any) => [Number(p.Id), String(p.Nombre)]));
           resolve(res);
         },
           (error: any) => {
             this.popUpManager.showErrorAlert(this.translate.instant('admision.facultades_error'));
             this.loading = false;
-            console.error(error);
             reject([]);
           });
     });
   }
 
   onFacultadChange(event: any) {
-    this.loading = true;
-    const programas = this.proyectosPregrado.filter((item: any) => item.FacultadId == event.value);
-    this.proyectosCurriculares = programas;
-    this.loading = false;
+    this.firstFormGroup.get('validatorProyecto')?.setValue('');
+    this.proyectosCurriculares = (this.proyectosPregrado || []).filter((item: any) => item.FacultadId == event.value);
+  }
+
+  limpiarFiltroPrograma() {
+    this.firstFormGroup.get('validatorFacultad')?.setValue('');
+    this.firstFormGroup.get('validatorProyecto')?.setValue('');
+    this.proyectosCurriculares = [];
   }
 
   // Este CRUD responde sin datos de tres maneras: null, lista vacía y [{}] (lista con un objeto vacío).
@@ -199,83 +240,46 @@ export class CargueSnpComponent {
       : [];
   }
 
-  async generarBusqueda(stepper: MatStepper) {
+  private consultar(servicio: { get: (e: string) => any }, endpoint: string, mensajeError: string): Promise<any[]> {
+    return new Promise((resolve, reject) => {
+      servicio.get(endpoint).subscribe({
+        next: (res: any) => resolve(this.listaDeRegistros(res)),
+        error: () => {
+          this.popUpManager.showErrorAlert(this.translate.instant(mensajeError));
+          reject([]);
+        },
+      });
+    });
+  }
+
+  // ---------------------------------------------------------------------------------------------------------------
+  // Consulta: contadores del periodo y listado paginado
+
+  private get periodoElegido(): number { return Number(this.firstFormGroup.get('validatorPeriodo')?.value); }
+  private get programaElegido(): number | null {
+    const v = this.firstFormGroup.get('validatorProyecto')?.value;
+    return v ? Number(v) : null;
+  }
+
+  private consultaFichas(f: { periodo: number, programa: number | null }): string {
+    return 'Activo:true,InscripcionId.PeriodoId:' + f.periodo + ',InscripcionId.Activo:true'
+      + (f.programa !== null ? ',InscripcionId.ProgramaAcademicoId:' + f.programa : '');
+  }
+
+  private consultaDetalles(f: { periodo: number, programa: number | null }): string {
+    return 'Activo:true,RequisitoProgramaAcademicoId.PeriodoId:' + f.periodo
+      + ',RequisitoProgramaAcademicoId.RequisitoId.Id:' + CRITERIO_ICFES
+      + (f.programa !== null ? ',RequisitoProgramaAcademicoId.ProgramaAcademicoId:' + f.programa : '');
+  }
+
+  async generarBusqueda() {
+    if (!this.firstFormGroup.get('validatorPeriodo')?.value) return;
     this.loading = true;
-    const proyecto = this.firstFormGroup.get('validatorProyecto')?.value;
-    const periodo = this.firstFormGroup.get('validatorPeriodo')?.value;
-
-    this.inscripciones = [];
-    this.detallesEvaluacion = [];
-    this.inscritosData = [];
-    this.requisitoPrograma = null;
-    this.inscritosCargados = 0;
-    this.inscritosPendientes = 0;
-    this.totalInscritos = 0;
-
     try {
-    this.inscripciones = this.listaDeRegistros(await this.buscarInscripciones(proyecto, periodo));
-    const requisitoPrograma: any[] = this.listaDeRegistros(await this.buscarRequisitoProgramaAcademico(proyecto, periodo));
-    if (requisitoPrograma.length > 0) {
-      this.requisitoPrograma = requisitoPrograma[0];
-      this.detallesEvaluacion = await this.recuperarDetallesEvaluacion(this.requisitoPrograma.Id);
-      let count = 0;
-      let omitidos = 0;
-      for (const inscripcion of this.inscripciones) {
-        const infoIcfes: any[] = this.listaDeRegistros(await this.buscarInscripcionPregrado(inscripcion.Id));
-        if (infoIcfes.length > 0) {
-          let persona: any;
-          try {
-            persona = await this.consultarTercero(inscripcion.PersonaId);
-          } catch {
-            omitidos++;
-            continue;
-          }
-          if (!persona?.Data) {
-            omitidos++;
-            continue;
-          }
-          count += 1;
-          const detalle = this.detallesEvaluacion.find((item: any) => item.InscripcionId === inscripcion.Id);
-          if (detalle) {
-            this.inscritosCargados += 1;
-          } else {
-            this.inscritosPendientes += 1;
-          }
-          const inscritoData = {
-            persona_id: inscripcion.PersonaId,
-            inscripcion_id: inscripcion.Id,
-            inscripcion_pregrado_id: infoIcfes[0].Id,
-            numeral: count,
-            num_doc_icfes: infoIcfes[0].NumeroIdentificacionIcfes,
-            num_doc_actual: persona.Data.NumeroIdentificacion,
-            nombre_completo: persona.Data.NombreCompleto,
-            telefono: persona.Data.Telefono,
-            correo: persona.Data.UsuarioWSO2,
-            cod_proyecto: inscripcion.ProgramaAcademicoId,
-            snp: infoIcfes[0].CodigoIcfes,
-            estado_carga: detalle ? true : false,
-          };
-          this.inscritosData.push(inscritoData);
-        }
-      }
-      this.totalInscritos = this.inscritosPendientes + this.inscritosCargados;
-      this.dataSource = new MatTableDataSource<any>(this.inscritosData);
-      this.dataSource.paginator = this.paginator;
-      this.dataSource.sort = this.sort;
-      if (omitidos > 0) {
-        this.popUpManager.showAlert(
-          this.translate.instant('cargue_snp.omitidos_titulo'),
-          this.translate.instant('cargue_snp.omitidos_aviso', { omitidos })
-        );
-      }
-      stepper.next();
-    } else {
-      this.popUpManager.showAlert(this.translate.instant('admision.titulo_programa_sin_requisitos'), this.translate.instant('admision.programa_sin_requisitos'));
-    }
+      await this.refrescarConsulta({ periodo: this.periodoElegido, programa: this.programaElegido }, true);
     } catch (err) {
-      // los servicios que fallan ya muestran su propio aviso y rechazan con una lista; lo demás es un error inesperado
+      // los servicios que fallan ya muestran su propio aviso; lo demás es un error inesperado
       if (!Array.isArray(err)) {
-        console.error(err);
         this.popUpManager.showErrorAlert(this.translate.instant('cargue_snp.error_estado'));
       }
     } finally {
@@ -283,330 +287,326 @@ export class CargueSnpComponent {
     }
   }
 
-  buscarInscripciones(proyecto: any, periodo: any) {
+  /**
+   * Contadores por consultas que solo traen identificadores (unos bytes por fila): inscripciones con ficha ICFES y
+   * evaluaciones ICFES activas del periodo (y programa), contando inscripciones distintas porque `detalle_evaluacion`
+   * no tiene restricción de unicidad. Luego se pide solo la página mostrada.
+   */
+  private async refrescarConsulta(filtro: { periodo: number, programa: number | null }, primeraPagina: boolean) {
+    const [fichas, detalles] = await Promise.all([
+      this.consultar(this.inscripcionService, 'inscripcion_pregrado?limit=0&fields=Id&query=' + this.consultaFichas(filtro), 'admision.inscripciones_error'),
+      this.consultar(this.evaluacionInscripcionService, 'detalle_evaluacion?limit=0&fields=InscripcionId&query=' + this.consultaDetalles(filtro), 'admision.detalle_evaluacion_error'),
+    ]);
+    this.cargados = new Set<number>(detalles.map((d: any) => Number(d.InscripcionId)));
+    this.totalInscritos = fichas.length;
+    this.inscritosCargados = Math.min(this.cargados.size, this.totalInscritos);
+    this.inscritosPendientes = Math.max(this.totalInscritos - this.cargados.size, 0);
+    this.filtroConsulta = filtro;
+    this.consultado = true;
+    if (primeraPagina) this.pageIndex = 0;
+    if (primeraPagina) { this.modoBusqueda = false; this.terminoBusqueda = ''; }
+    await this.cargarPagina();
+  }
+
+  async cambiarPagina(event: PageEvent) {
+    this.pageIndex = event.pageIndex;
+    this.pageSize = event.pageSize;
+    this.loading = true;
+    try {
+      await this.cargarPagina();
+    } catch {
+      // el aviso ya se mostró
+    } finally {
+      this.loading = false;
+    }
+  }
+
+  /** Pide solo la página que se muestra, y los nombres y documentos solo de esas personas (una petición para cada uno). */
+  private async cargarPagina() {
+    const filtro = this.filtroConsulta;
+    if (!filtro) return;
+    const pedido = ++this.pedidoPagina;
+    const offset = this.pageIndex * this.pageSize;
+    const fichas = await this.consultar(this.inscripcionService,
+      'inscripcion_pregrado?limit=' + this.pageSize + '&offset=' + offset + '&sortby=Id&order=asc&query=' + this.consultaFichas(filtro),
+      'admision.inscripciones_error');
+    const filas = await this.construirFilas(fichas, offset);
+    if (pedido !== this.pedidoPagina) return; // llegó una página más nueva
+    this.filas = filas;
+  }
+
+  /** Teléfono principal: una consulta por página a info_complementaria_tercero (tipo TELEFONO), la más reciente de cada persona. */
+  private async telefonosDe(personas: number[]): Promise<Map<number, string>> {
+    const resultado = new Map<number, string>();
+    if (personas.length === 0) return resultado;
+    try {
+      if (this.infoTelefonoId === undefined) {
+        const tipos = await this.consultarSinAviso(this.tercerosService, 'info_complementaria?limit=1&fields=Id&query=Activo:true,CodigoAbreviacion:TELEFONO');
+        this.infoTelefonoId = tipos.length > 0 ? Number(tipos[0].Id) : null;
+      }
+      if (this.infoTelefonoId === null) return resultado;
+      const filas = await this.consultarSinAviso(this.tercerosService,
+        'info_complementaria_tercero?limit=0&sortby=Id&order=desc&query=Activo:true,InfoComplementariaId.Id:' + this.infoTelefonoId
+        + ',TerceroId.Id__in:' + personas.join('|'));
+      for (const f of filas) {
+        const id = Number(f.TerceroId?.Id ?? f.TerceroId);
+        if (resultado.has(id)) continue; // ya está la más reciente
+        try {
+          const dato = typeof f.Dato === 'string' ? JSON.parse(f.Dato) : f.Dato;
+          if (dato?.principal) resultado.set(id, String(dato.principal));
+        } catch { /* dato ilegible: la persona queda sin teléfono */ }
+      }
+    } catch { /* el teléfono es un dato accesorio: si falla, la fila sale sin él */ }
+    return resultado;
+  }
+
+  private consultarSinAviso(servicio: { get: (e: string) => any }, endpoint: string): Promise<any[]> {
     return new Promise((resolve, reject) => {
-      this.inscripcionService.get('inscripcion?query=Activo:true,ProgramaAcademicoId:' + proyecto + ',PeriodoId:' + periodo + '&sortby=Id&order=asc&limit=0')
-        .subscribe((res: any) => {
-          resolve(res);
-        },
-          (error: any) => {
-            this.loading = false;
-            this.popUpManager.showErrorAlert(this.translate.instant('admision.inscripciones_error'));
-            reject([]);
-          });
+      servicio.get(endpoint).subscribe({
+        next: (res: any) => resolve(this.listaDeRegistros(res)),
+        error: (e: any) => reject(e),
+      });
     });
   }
 
-  buscarInscripcionPregrado(inscripcionId: any) {
-    return new Promise((resolve, reject) => {
-      this.inscripcionService.get('inscripcion_pregrado?query=Activo:true,InscripcionId.Id:' + inscripcionId + '&sortby=Id&order=asc')
-        .subscribe((res: any) => {
-          resolve(res);
-        },
-          (error: any) => {
-            this.loading = false;
-            this.popUpManager.showErrorAlert(this.translate.instant('admision.inscripciones_error'));
-            reject([]);
-          });
+  /** Nombres, documentos y teléfonos solo de las personas de las fichas que se muestran: una petición de cada tipo. */
+  private async construirFilas(fichas: any[], offset: number): Promise<any[]> {
+    const personas = [...new Set<number>(fichas.map((f: any) => Number(f.InscripcionId?.PersonaId)).filter(n => !!n))];
+    let terceros: any[] = [];
+    let documentos: any[] = [];
+    let telefonos = new Map<number, string>();
+    let sinDatosTercero = false;
+    if (personas.length > 0) {
+      try {
+        [terceros, documentos, telefonos] = await Promise.all([
+          this.consultar(this.tercerosService, 'tercero?limit=0&query=Activo:true,Id__in:' + personas.join('|'), 'cargue_snp.error_terceros'),
+          this.consultar(this.tercerosService, 'datos_identificacion?limit=0&query=Activo:true,TerceroId.Id__in:' + personas.join('|'), 'cargue_snp.error_terceros'),
+          this.telefonosDe(personas),
+        ]);
+      } catch {
+        sinDatosTercero = true; // la lista se muestra sin nombres; el aviso ya salió
+      }
+    }
+    const nombrePorId = new Map<number, any>(terceros.map((t: any) => [Number(t.Id), t]));
+    const documentosPorId = new Map<number, string[]>();
+    for (const d of documentos) {
+      const id = Number(d.TerceroId?.Id ?? d.TerceroId);
+      if (!documentosPorId.has(id)) documentosPorId.set(id, []);
+      documentosPorId.get(id)!.push(String(d.Numero));
+    }
+    return fichas.map((ficha: any, i: number) => {
+      const insc = ficha.InscripcionId || {};
+      const persona = Number(insc.PersonaId);
+      const tercero = nombrePorId.get(persona);
+      return {
+        numeral: offset + i + 1,
+        num_doc_icfes: ficha.NumeroIdentificacionIcfes,
+        num_doc_actual: (documentosPorId.get(persona) || []).join(' / '),
+        nombre_completo: tercero?.NombreCompleto ?? (sinDatosTercero ? '' : this.translate.instant('cargue_snp.sin_datos_tercero')),
+        correo: tercero?.UsuarioWSO2 ?? '',
+        telefono: telefonos.get(persona) ?? '',
+        cod_proyecto: this.nombreProyecto.get(Number(insc.ProgramaAcademicoId)) ?? insc.ProgramaAcademicoId,
+        snp: ficha.CodigoIcfes,
+        estado_carga: this.cargados.has(Number(insc.Id)),
+      };
     });
   }
 
-  consultarTercero(personaId: any) {
-    return new Promise((resolve, reject) => {
-      this.terceroMidService.get('personas/' + personaId)
-        .subscribe((res: any) => {
-          resolve(res);
-        },
-          (error: any) => {
-            reject(error);
-          });
-    });
+  // ---------------------------------------------------------------------------------------------------------------
+  // Búsqueda de una persona por documento o SNP (resuelta en el servidor, dentro del periodo y programa consultados)
+
+  /**
+   * Busca por (a) código SNP (parcial, sin distinguir mayúsculas), (b) documento con que se presentó el examen, que guarda
+   * la ficha, y (c) documento en terceros, activo o no, y de ahí las inscripciones de esa persona. Une los resultados.
+   */
+  async buscar() {
+    const filtro = this.filtroConsulta;
+    const termino = this.terminoBusqueda.trim();
+    if (!filtro || termino.length < MIN_CARACTERES_BUSQUEDA) return;
+    const pedido = ++this.pedidoPagina;
+    this.loading = true;
+    try {
+      const base = 'inscripcion_pregrado?limit=' + MAX_RESULTADOS_BUSQUEDA + '&sortby=Id&order=asc&query=' + this.consultaFichas(filtro);
+      const consultas: Promise<any[]>[] = [
+        this.consultar(this.inscripcionService, base + ',CodigoIcfes__icontains:' + encodeURIComponent(termino), 'admision.inscripciones_error'),
+      ];
+      if (/^\d{1,15}$/.test(termino)) {
+        consultas.push(this.consultar(this.inscripcionService, base + ',NumeroIdentificacionIcfes:' + termino, 'admision.inscripciones_error'));
+        consultas.push((async () => {
+          const docs = await this.consultar(this.tercerosService, 'datos_identificacion?limit=' + MAX_PERSONAS_POR_DOCUMENTO + '&fields=TerceroId&query=Numero:' + termino, 'cargue_snp.error_terceros');
+          const personas = [...new Set<number>(docs.map((d: any) => Number(d.TerceroId?.Id ?? d.TerceroId)).filter(n => !!n))].slice(0, MAX_PERSONAS_POR_DOCUMENTO);
+          const porPersona = await Promise.all(personas.map(id =>
+            this.consultar(this.inscripcionService, base + ',InscripcionId.PersonaId:' + id, 'admision.inscripciones_error')));
+          return porPersona.flat();
+        })());
+      }
+      const unidas = new Map<number, any>();
+      for (const lista of await Promise.all(consultas)) for (const f of lista) unidas.set(Number(f.Id), f);
+      const fichas = [...unidas.values()].sort((a, b) => Number(a.Id) - Number(b.Id)).slice(0, MAX_RESULTADOS_BUSQUEDA);
+      const filas = await this.construirFilas(fichas, 0);
+      if (pedido !== this.pedidoPagina) return;
+      this.filas = filas;
+      this.modoBusqueda = true;
+      this.resultadosBusqueda = filas.length;
+    } catch {
+      // el aviso ya se mostró
+    } finally {
+      this.loading = false;
+    }
   }
 
-  buscarRequisitoProgramaAcademico(proyecto: any, periodo: any) {
-    return new Promise((resolve, reject) => {
-      this.evaluacionInscripcionService.get('requisito_programa_academico?query=Activo:true,RequisitoId:1,ProgramaAcademicoId:' + proyecto + ',PeriodoId:' + periodo + '&sortby=Id&order=asc&limit=0')
-        .subscribe((res: any) => {
-          resolve(res);
-        },
-          (error: any) => {
-            this.popUpManager.showErrorAlert(this.translate.instant('admision.requisito_programa_error'));
-            this.loading = false;
-            console.error(error);
-            reject([]);
-          });
-    });
+  async limpiarBusqueda() {
+    this.terminoBusqueda = '';
+    if (!this.modoBusqueda) return;
+    this.modoBusqueda = false;
+    this.loading = true;
+    try {
+      await this.cargarPagina();
+    } catch { /* el aviso ya se mostró */ } finally {
+      this.loading = false;
+    }
   }
+
+  // ---------------------------------------------------------------------------------------------------------------
+  // Cargue del archivo
 
   manejarEntradaArchivos() {
+    if (!this.puedeIniciarCargue) return;
     const fileInput = document.createElement('input');
     fileInput.type = 'file';
-    fileInput.accept = '.txt';
+    fileInput.accept = '.txt,.csv';
     fileInput.onchange = (event: any) => {
       const file = event.target.files[0];
       if (file) {
-        this.leerArchivos(file);
+        this.iniciarCargue(file);
       }
     };
     fileInput.click();
   }
 
-  leerArchivos(file: File) {
-    const reader = new FileReader();
-    reader.onload = async (event: any) => {
-      this.loading = true;
-      try {
-        const fileContent: string = event.target.result;
-        const lineas = fileContent.split(/\r?\n/).filter(l => l.trim().length > 0);
+  async iniciarCargue(file: File) {
+    if (!this.puedeIniciarCargue) return;
+    let contenido: string;
+    try {
+      contenido = await file.text();
+    } catch {
+      this.popUpManager.showErrorAlert(this.translate.instant('cargue_snp.error_estado'));
+      return;
+    }
+    const archivo = leerArchivo(contenido);
+    if (archivo.filas.length === 0) {
+      this.popUpManager.showAlert(
+        this.translate.instant('admision.titulo_inscripcion_no_encontrada'),
+        this.translate.instant('admision.archivo_sin_lineas')
+      );
+      return;
+    }
+    const periodo = this.periodoElegido;
+    const bloques = agruparEnBloques(archivo.filas, archivo.encabezado, TAMANO_BLOQUE);
 
-        if (lineas.length === 0) {
-          this.popUpManager.showAlert(
-            this.translate.instant('admision.titulo_inscripcion_no_encontrada'),
-            this.translate.instant('admision.archivo_sin_lineas')
-          );
-          return;
-        }
-
-        // Fase 1: validación — no escribe nada hasta que el archivo sea correcto
-        const detallesExistentes: any = await this.recuperarDetallesEvaluacion(this.requisitoPrograma.Id);
-        const lineasValidas: { cols: string[], inscrito: any }[] = [];
-        const inscritosPorCodigo = new Map<string, any>(this.inscritosData.map((i: any) => [String(i.snp).trim(), i]));
-        const erroresValidacion: string[] = [];
-        const inscripcionIdsVistos = new Set<number>();
-        let yaExistentes = 0;
-        let otrosProgramas = 0;
-
-        for (const linea of lineas) {
-          const cols = linea.split(',');
-          const codigoIcfes = cols[0].trim();
-
-          if (!/^AC\d+/.test(codigoIcfes)) continue;
-
-          if (cols.length < 16) {
-            erroresValidacion.push(`${codigoIcfes}: ${cols.length} columnas (mínimo 16)`);
-            continue;
-          }
-
-          const colsNumericas = [10, 11, 12, 13, 14, 15];
-          const colNaN = colsNumericas.find(i => cols[i].trim() !== '' && isNaN(Number(cols[i].trim())));
-          if (colNaN !== undefined) {
-            erroresValidacion.push(`${codigoIcfes}: columna ${colNaN} no es numérica`);
-            continue;
-          }
-
-          // El código se resuelve entre los inscritos ya consultados (programa y periodo), sin una consulta por fila.
-          const inscrito = inscritosPorCodigo.get(codigoIcfes);
-          if (!inscrito) {
-            // El archivo del SNP es global (todas las personas): lo que no es de este programa y periodo no es un error.
-            otrosProgramas++;
-            continue;
-          }
-
-          const inscripcionId = inscrito.inscripcion_id;
-          const yaExiste = detallesExistentes.find((d: any) => d.InscripcionId == inscripcionId);
-          if (yaExiste || inscripcionIdsVistos.has(inscripcionId)) {
-            yaExistentes++;
-            continue;
-          }
-          inscripcionIdsVistos.add(inscripcionId);
-
-          lineasValidas.push({ cols, inscrito });
-        }
-
-        if (erroresValidacion.length > 0) {
-          const MAX_DETALLE = 10;
-          const detalle = erroresValidacion.slice(0, MAX_DETALLE).join('\n');
-          const resto = erroresValidacion.length - MAX_DETALLE;
-          const mensaje = resto > 0
-            ? detalle + '\n' + this.translate.instant('cargue_snp.errores_adicionales', { resto })
-            : detalle;
-          this.popUpManager.showAlert(
-            this.translate.instant('admision.titulo_archivo_invalido'),
-            mensaje
-          );
-          return;
-        }
-
-        const notaOtrosProgramas = otrosProgramas > 0
-          ? '\n' + this.translate.instant('cargue_snp.otros_programas', { n: otrosProgramas })
-          : '';
-
-        if (lineasValidas.length === 0) {
-          const mensajeVacio = this.translate.instant('admision.carga_snp_exito', { guardados: 0, omitidos: yaExistentes }) + notaOtrosProgramas;
-          if (otrosProgramas > 0) {
-            this.popUpManager.showAlert(this.translate.instant('cargue_snp.cargue_con_avisos'), mensajeVacio);
-          } else {
-            this.popUpManager.showSuccessAlert(mensajeVacio);
-          }
-          return;
-        }
-
-        // Fase 2: escritura por lotes a través del MID, que calcula la nota ponderada con la configuración del programa
-        const areasPorAbreviacion = await this.mapaAreasPorAbreviacion();
-        const sinCruzar: Record<string, number> = {};
-        const contarSinCruzar = (abreviacion: string) => { sinCruzar[abreviacion] = (sinCruzar[abreviacion] || 0) + 1; };
-
-        const aspirantes = lineasValidas.map(({ cols, inscrito }) => {
-          const subcriterios: any[] = [];
-          for (const { col, abreviacion } of this.columnasAreas) {
-            const valor = cols[col].trim();
-            const criterioId = areasPorAbreviacion.get(abreviacion);
-            if (criterioId === undefined || valor === '') {
-              contarSinCruzar(abreviacion);
-              continue;
-            }
-            subcriterios.push({ criterioId, puntaje: Number(valor), titulo: abreviacion });
-          }
-          const global = cols[10].trim();
-          return {
-            Id: inscrito.persona_id,
-            inscripcionId: inscrito.inscripcion_id,
-            Asistencia: null,
-            global: global === '' ? null : Number(global),
-            subcriterios,
-          };
-        });
-
-        let guardados = 0;
-        let sinRegistrar = 0;
-        let errorEscritura = false;
-        this.progreso = { hechos: 0, total: aspirantes.length };
-        for (let i = 0; i < aspirantes.length; i += this.tamanoLote) {
-          const lote = aspirantes.slice(i, i + this.tamanoLote);
-          try {
-            const res: any = await this.registrarEvaluaciones(lote);
-            if (!res?.Success || !Array.isArray(res.Data)) {
-              throw new Error('respuesta sin éxito');
-            }
-            const idsGuardados = new Set<string>(res.Data.map((r: any) => String(r?.InscripcionId?.Id ?? r?.InscripcionId)));
-            const guardadosLote = lote.filter(a => idsGuardados.has(String(a.inscripcionId)));
-            guardados += guardadosLote.length;
-            sinRegistrar += lote.length - guardadosLote.length;
-            this.actualizarTablasLote(guardadosLote.map(a => a.inscripcionId));
-          } catch {
-            errorEscritura = true;
-            break;
-          }
-          this.progreso = { hechos: Math.min(i + lote.length, aspirantes.length), total: aspirantes.length };
-        }
-
-        const detalleSinCruzar = Object.entries(sinCruzar).map(([k, v]) => `${k}: ${v}`).join(', ');
-        const totalSinCruzar = Object.values(sinCruzar).reduce((x, y) => x + y, 0);
-        if (errorEscritura) {
-          this.popUpManager.showErrorAlert(
-            this.translate.instant('admision.carga_snp_error_parcial', { guardados, total: lineasValidas.length })
-          );
-        } else if (sinRegistrar > 0 || totalSinCruzar > 0 || otrosProgramas > 0) {
-          let aviso = this.translate.instant('admision.carga_snp_exito', { guardados, omitidos: yaExistentes }) + notaOtrosProgramas;
-          if (sinRegistrar > 0) {
-            aviso += '\n' + this.translate.instant('cargue_snp.sin_registrar', { n: sinRegistrar });
-          }
-          if (totalSinCruzar > 0) {
-            aviso += '\n' + this.translate.instant('cargue_snp.areas_sin_cruzar', { n: totalSinCruzar, detalle: detalleSinCruzar });
-          }
-          this.popUpManager.showAlert(this.translate.instant('cargue_snp.cargue_con_avisos'), aviso);
-        } else {
-          this.popUpManager.showSuccessAlert(
-            this.translate.instant('admision.carga_snp_exito', { guardados, omitidos: yaExistentes })
-          );
-        }
-
-      } catch (err) {
-        if (Array.isArray(err)) {
-          // recuperarDetallesEvaluacion ya mostró su propio popup — no duplicar
-        } else if (err instanceof TypeError || err instanceof ReferenceError) {
-          this.popUpManager.showErrorAlert(this.translate.instant('cargue_snp.error_estado'));
-        } else {
-          this.popUpManager.showErrorAlert(this.translate.instant('cargue_snp.error_servicio'));
-        }
-      } finally {
-        this.loading = false;
-        this.progreso = null;
-      }
-    };
-    reader.readAsText(file);
-  }
-
-  registrarEvaluaciones(aspirantes: any[]) {
-    const body = {
-      ProgramaId: this.requisitoPrograma.ProgramaAcademicoId,
-      PeriodoId: this.requisitoPrograma.PeriodoId,
-      CriterioId: this.requisitoPrograma.RequisitoId?.Id ?? 1,
-      Aspirantes: aspirantes.map(({ Id, Asistencia, global, subcriterios }) => ({ Id, Asistencia, global, subcriterios })),
-    };
-    return new Promise((resolve, reject) => {
-      this.admisionesMid.post('admision/evaluacion', body)
-        .subscribe({
-          next: (res: any) => resolve(res),
-          error: (error: any) => reject(error),
-        });
-    });
-  }
-
-  // abreviación (código del catálogo) -> id del subcriterio, solo si además está en la configuración del programa y periodo
-  mapaAreasPorAbreviacion(): Promise<Map<string, number>> {
-    return new Promise((resolve, reject) => {
-      this.evaluacionInscripcionService.get('requisito?query=Activo:true,RequisitoPadreId.Id:' + (this.requisitoPrograma.RequisitoId?.Id ?? 1) + '&limit=0')
-        .subscribe({
-          next: (res: any) => {
-            let configuradas = new Set<number>();
-            try {
-              const pe = typeof this.requisitoPrograma.PorcentajeEspecifico === 'string'
-                ? JSON.parse(this.requisitoPrograma.PorcentajeEspecifico)
-                : this.requisitoPrograma.PorcentajeEspecifico;
-              configuradas = new Set<number>((pe?.areas || []).map((a: any) => Number(a.Id)));
-            } catch { /* sin configuración legible: nada se cruza */ }
-            const mapa = new Map<string, number>();
-            for (const r of (Array.isArray(res) ? res : [])) {
-              if (r?.Id !== undefined && r.CodigoAbreviacion && configuradas.has(Number(r.Id))) {
-                mapa.set(String(r.CodigoAbreviacion).trim().toUpperCase(), Number(r.Id));
-              }
-            }
-            resolve(mapa);
-          },
-          error: (error: any) => reject(error),
-        });
-    });
-  }
-
-  recuperarDetallesEvaluacion(requisitoProgramaAcademicoId: any) {
-    return new Promise((resolve, reject) => {
-      this.evaluacionInscripcionService.get('detalle_evaluacion?query=Activo:true,RequisitoProgramaAcademicoId.Id:' + requisitoProgramaAcademicoId + '&sortby=Id&order=desc&limit=0')
-        .subscribe((res: any) => {
-          resolve(this.listaDeRegistros(res));
+    this.cargando = true;
+    this.cancelarSolicitado = false;
+    this.resultado = null;
+    this.progreso = { bloque: 0, totalBloques: bloques.length, filasProcesadas: 0, filasTotales: archivo.filas.length };
+    this.popupAbierto = true;
+    try {
+      this.resultado = await ejecutarCargue(
+        bloques,
+        archivo.encabezado,
+        (filas, encabezado) => this.enviarBloque(periodo, filas, encabezado),
+        {
+          cancelado: () => this.cancelarSolicitado,
+          alAvanzar: p => { this.progreso = p; },
         },
-          (error: any) => {
-            if (error == undefined) {
-              resolve([]);
-            } else {
-              this.popUpManager.showErrorAlert(this.translate.instant('admision.detalle_evaluacion_error'));
-              reject([]);
-            }
-            this.loading = false;
-          });
+      );
+    } catch {
+      this.popUpManager.showErrorAlert(this.translate.instant('cargue_snp.error_estado'));
+      this.popupAbierto = false;
+    } finally {
+      this.cargando = false;
+      this.cancelarSolicitado = false;
+    }
+    // Los contadores y la página reflejan lo que se alcanzó a guardar.
+    if (this.consultado && this.filtroConsulta) {
+      try {
+        await this.refrescarConsulta(this.filtroConsulta, false);
+      } catch { /* el aviso ya se mostró */ }
+    }
+  }
+
+  /** Cancelar: termina el bloque en curso, no envía más y muestra el reporte parcial. */
+  cancelarCargue() {
+    if (this.cargando) this.cancelarSolicitado = true;
+  }
+
+  cerrarPopup() {
+    if (!this.cargando) {
+      this.popupAbierto = false;
+      this.resultado = null;
+    }
+  }
+
+  private enviarBloque(periodo: number, filas: FilaArchivo[], encabezado: string[] | null): Promise<RespuestaBloque> {
+    const body: any = { PeriodoId: periodo, Filas: filas };
+    if (encabezado) body.Encabezado = encabezado;
+    return new Promise((resolve, reject) => {
+      this.admisionesMid.post('admision/cargue-snp', body).subscribe({
+        next: (res: any) => {
+          if (res?.Success && res.Data && typeof res.Data === 'object') {
+            resolve(res.Data as RespuestaBloque);
+          } else {
+            reject({ estado: 200, mensaje: res?.Message || this.translate.instant('cargue_snp.respuesta_invalida') } as ErrorEnvio);
+          }
+        },
+        error: (e: any) => {
+          const mensaje = typeof e?.error?.Message === 'string' ? e.error.Message : '';
+          reject({ estado: Number(e?.status ?? 0), mensaje } as ErrorEnvio);
+        },
+      });
     });
   }
 
-  actualizarTablasLote(inscripcionIds: any[]) {
-    const ids = new Set(inscripcionIds.map(String));
-    for (const inscripcion of this.inscritosData) {
-      if (ids.has(String(inscripcion.inscripcion_id)) && !inscripcion.estado_carga) {
-        this.inscritosCargados += 1;
-        this.inscritosPendientes = this.inscritosPendientes == 0 ? 0 : this.inscritosPendientes - 1;
-        inscripcion.estado_carga = true;
-      }
-    }
-    this.dataSource = new MatTableDataSource<any>(this.inscritosData);
-    this.dataSource.paginator = this.paginator;
-    this.dataSource.sort = this.sort;
+  // ---------------------------------------------------------------------------------------------------------------
+  // Reporte
+
+  get porcentaje(): number {
+    const p = this.progreso;
+    return p && p.filasTotales > 0 ? Math.floor((p.filasProcesadas / p.filasTotales) * 100) : 0;
   }
 
-  applyFilter(event: Event) {
-    const filterValue = (event.target as HTMLInputElement).value;
-    this.dataSource.filter = filterValue.trim().toLowerCase();
+  etiquetaCategoria(categoria: string): string {
+    return this.translate.instant('cargue_snp.cat.' + categoria);
+  }
 
-    if (this.dataSource.paginator) {
-      this.dataSource.paginator.firstPage();
-    }
+  conteo(categoria: string): number {
+    return this.resultado?.conteos[categoria] ?? 0;
+  }
+
+  get categoriasConResultado(): string[] {
+    return CATEGORIAS.filter(c => this.conteo(c) > 0);
+  }
+
+  get detalleEnPantalla() {
+    return (this.resultado?.detalle ?? []).slice(0, MAX_DETALLE_EN_PANTALLA);
+  }
+
+  get motivoDetencion(): string {
+    const r = this.resultado;
+    if (!r || r.estado !== 'detenido') return '';
+    return r.motivo === 'sin_avance' ? this.translate.instant('cargue_snp.motivo_sin_avance') : (r.motivo || '');
+  }
+
+  descargarReporte() {
+    const r = this.resultado;
+    if (!r) return;
+    const encabezados = ['linea', 'snp', 'documento', 'categoria', 'programa', 'inscripcion', 'motivo', 'documentos_persona', 'nota']
+      .map(c => this.translate.instant('cargue_snp.csv.' + c));
+    const csv = detalleACsv(r.detalle, c => this.etiquetaCategoria(c), encabezados);
+    const url = URL.createObjectURL(new Blob([csv], { type: 'text/csv;charset=utf-8' }));
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = 'reporte-cargue-snp-periodo-' + this.periodoElegido + '.csv';
+    a.click();
+    URL.revokeObjectURL(url);
   }
 }
