@@ -1,9 +1,6 @@
 <div>
   <div [class.loader-div]="loading">
     <mat-spinner *ngIf="loading" diameter="100" color="primary"></mat-spinner>
-    <p class="loader-progreso" *ngIf="loading && progreso">
-      {{ 'cargue_snp.progreso' | translate: { hechos: progreso.hechos, total: progreso.total } }}
-    </p>
   </div>
   <mat-stepper orientation="vertical" [linear]="isLinear" #stepper>
     <mat-step [stepControl]="firstFormGroup">
@@ -17,26 +14,6 @@
           <div class="form-container">
 
             <div>
-              <mat-card-subtitle>{{ 'listado_pregrado.facultad' | translate }}</mat-card-subtitle>
-              <mat-form-field [formGroup]="firstFormGroup">
-                <mat-label>{{ 'listado_pregrado.seleccion_facultad' | translate }}</mat-label>
-                <mat-select formControlName="validatorFacultad" required (selectionChange)="onFacultadChange($event)">
-                  <mat-option *ngFor="let facultad of facultades" [value]="facultad.Id">{{facultad.Nombre}}</mat-option>
-                </mat-select>
-              </mat-form-field>
-            </div>
-
-            <div>
-              <mat-card-subtitle>{{ 'listado_pregrado.proyecto_curricular' | translate }}</mat-card-subtitle>
-              <mat-form-field [formGroup]="firstFormGroup">
-                <mat-label>{{ 'listado_pregrado.seleccion_proyecto' | translate }}</mat-label>
-                <mat-select formControlName="validatorProyecto" required>
-                  <mat-option *ngFor="let proyecto of proyectosCurriculares" [value]="proyecto.Id">{{proyecto.Nombre}}</mat-option>
-                </mat-select>
-              </mat-form-field>
-            </div>
-
-            <div>
               <mat-card-subtitle>{{ 'listado_pregrado.periodo' | translate }}</mat-card-subtitle>
               <mat-form-field [formGroup]="firstFormGroup">
                 <mat-label>{{ 'listado_pregrado.seleccion_periodo' | translate }}</mat-label>
@@ -46,10 +23,36 @@
               </mat-form-field>
             </div>
 
+            <div>
+              <mat-card-subtitle>{{ 'listado_pregrado.facultad' | translate }} ({{ 'cargue_snp.filtro_opcional' | translate }})</mat-card-subtitle>
+              <mat-form-field [formGroup]="firstFormGroup">
+                <mat-label>{{ 'listado_pregrado.seleccion_facultad' | translate }}</mat-label>
+                <mat-select formControlName="validatorFacultad" (selectionChange)="onFacultadChange($event)">
+                  <mat-option *ngFor="let facultad of facultades" [value]="facultad.Id">{{facultad.Nombre}}</mat-option>
+                </mat-select>
+              </mat-form-field>
+            </div>
+
+            <div>
+              <mat-card-subtitle>{{ 'listado_pregrado.proyecto_curricular' | translate }} ({{ 'cargue_snp.filtro_opcional' | translate }})</mat-card-subtitle>
+              <mat-form-field [formGroup]="firstFormGroup">
+                <mat-label>{{ 'listado_pregrado.seleccion_proyecto' | translate }}</mat-label>
+                <mat-select formControlName="validatorProyecto">
+                  <mat-option *ngFor="let proyecto of proyectosCurriculares" [value]="proyecto.Id">{{proyecto.Nombre}}</mat-option>
+                </mat-select>
+              </mat-form-field>
+            </div>
+
           </div>
 
+          <p class="nota-filtro">{{ 'cargue_snp.nota_filtro' | translate }}</p>
+
         <div class="button-stepper">
-          <button mat-stroked-button class="boton-general btn boton-primary" (click)="generarBusqueda(stepper)" [disabled]="!firstFormGroup.valid" [ngClass]="{'button-disabled': !firstFormGroup.valid}">{{ 'listado_pregrado.consultar' | translate }}</button>
+          <button mat-stroked-button type="button" (click)="limpiarFiltroPrograma()">{{ 'cargue_snp.quitar_filtro' | translate }}</button>
+          <button mat-stroked-button class="boton-general btn boton-primary" (click)="generarBusqueda(stepper)" [disabled]="!firstFormGroup.valid || cargando" [ngClass]="{'button-disabled': !firstFormGroup.valid}">{{ 'listado_pregrado.consultar' | translate }}</button>
+          @if (puedeCargarSnp) {
+            <button mat-stroked-button class="boton-general btn boton-primary" (click)="manejarEntradaArchivos()" [disabled]="!puedeIniciarCargue">{{ 'cargue_snp.cargar' | translate }}</button>
+          }
         </div>
 
         </mat-card-content>
@@ -96,55 +99,46 @@
         <br><br>
         <mat-card>
           <mat-card-content>
-            <mat-form-field class="filtro">
-              <mat-label>{{ "GLOBAL.filtro" | translate }}</mat-label>
-              <input matInput (keyup)="applyFilter($event)" placeholder="Ex. Mia" #input>
-            </mat-form-field>
             <div class="table-container" style="overflow-x: auto;">
-              <table mat-table [dataSource]="dataSource" matSort class="mat-elevation-z8 scrollable-table">
+              <table mat-table [dataSource]="filas" class="mat-elevation-z8 scrollable-table">
                 <ng-container matColumnDef="Orden">
-                  <th mat-header-cell *matHeaderCellDef mat-sort-header class="subHeaders">{{ 'listado_pregrado.orden' | translate }}</th>
+                  <th mat-header-cell *matHeaderCellDef class="subHeaders">{{ 'listado_pregrado.orden' | translate }}</th>
                   <td mat-cell *matCellDef="let row"> {{row.numeral}} </td>
                 </ng-container>
               
                 <ng-container matColumnDef="IdentificacionEnExamenEstado">
-                  <th mat-header-cell *matHeaderCellDef mat-sort-header class="subHeaders">{{ 'listado_pregrado.identificacion_examen_estado' | translate }}</th>
+                  <th mat-header-cell *matHeaderCellDef class="subHeaders">{{ 'listado_pregrado.identificacion_examen_estado' | translate }}</th>
                   <td mat-cell *matCellDef="let row"> {{row.num_doc_icfes}} </td>
                 </ng-container>
 
                 <ng-container matColumnDef="IdentificacionActual">
-                  <th mat-header-cell *matHeaderCellDef mat-sort-header class="subHeaders">{{ 'listado_pregrado.documento' | translate }}</th>
+                  <th mat-header-cell *matHeaderCellDef class="subHeaders">{{ 'listado_pregrado.documento' | translate }}</th>
                   <td mat-cell *matCellDef="let row"> {{row.num_doc_actual}} </td>
                 </ng-container>
 
                 <ng-container matColumnDef="NombreCompleto">
-                  <th mat-header-cell *matHeaderCellDef mat-sort-header class="subHeaders">{{ 'listado_pregrado.nombre_completo' | translate }}</th>
+                  <th mat-header-cell *matHeaderCellDef class="subHeaders">{{ 'listado_pregrado.nombre_completo' | translate }}</th>
                   <td mat-cell *matCellDef="let row"> {{row.nombre_completo}} </td>
                 </ng-container>
 
                 <ng-container matColumnDef="Correo">
-                  <th mat-header-cell *matHeaderCellDef mat-sort-header class="subHeaders">{{ 'listado_pregrado.correo' | translate }}</th>
+                  <th mat-header-cell *matHeaderCellDef class="subHeaders">{{ 'listado_pregrado.correo' | translate }}</th>
                   <td mat-cell *matCellDef="let row"> {{row.correo}} </td>
                 </ng-container>
 
-                <ng-container matColumnDef="Telefono">
-                  <th mat-header-cell *matHeaderCellDef mat-sort-header class="subHeaders">{{ 'listado_pregrado.telefono' | translate }}</th>
-                  <td mat-cell *matCellDef="let row"> {{row.telefono}} </td>
-                </ng-container>
-              
                 <ng-container matColumnDef="CodigoProyecto">
-                  <th mat-header-cell *matHeaderCellDef mat-sort-header class="subHeaders">{{ 'listado_pregrado.codigo_proyecto' | translate }}</th>
+                  <th mat-header-cell *matHeaderCellDef class="subHeaders">{{ 'listado_pregrado.codigo_proyecto' | translate }}</th>
                   <td mat-cell *matCellDef="let row"> {{row.cod_proyecto}} </td>
                 </ng-container>
 
                 <ng-container matColumnDef="SNP">
-                  <th mat-header-cell mat-sort-header *matHeaderCellDef>{{ 'listado_pregrado.snp' | translate }}</th>
+                  <th mat-header-cell *matHeaderCellDef>{{ 'listado_pregrado.snp' | translate }}</th>
                   <td mat-cell *matCellDef="let row"> {{row.snp}} </td>
                 </ng-container>
 
                 <!-- Acciones Column -->
                 <ng-container matColumnDef="Acciones">
-                  <th mat-header-cell *matHeaderCellDef mat-sort-header class="border-right">{{ 'cargue_snp.estado' | translate }}</th>
+                  <th mat-header-cell *matHeaderCellDef class="border-right">{{ 'cargue_snp.estado' | translate }}</th>
                   <td mat-cell *matCellDef="let row" class="border-right ">
                     <mat-icon class="icon-ok" *ngIf="row.estado_carga">done</mat-icon>
                     <mat-icon class="icon-bad"*ngIf="!row.estado_carga">close</mat-icon>
@@ -155,22 +149,15 @@
                 <tr mat-row *matRowDef="let row; columns: colums"></tr>
 
               </table>
-              <mat-paginator [pageSizeOptions]="[5, 10, 25, 100]" aria-label="Select page of users"></mat-paginator>
+              <mat-paginator [length]="totalInscritos" [pageIndex]="pageIndex" [pageSize]="pageSize" [pageSizeOptions]="[5, 10, 25, 100]" (page)="cambiarPagina($event)" aria-label="Select page of users"></mat-paginator>
             </div>
 
             @if (puedeCargarSnp) {
-              @if (requisitoPrograma && inscritosData.length > 0) {
-                <div class="button-container" style="display: flex; justify-content: center;">
-                  <div class="button-stepper">
-                    <button mat-stroked-button class="boton-general btn boton-primary" (click)="manejarEntradaArchivos()">{{ 'cargue_snp.cargar' | translate }}</button>
-                  </div>
+              <div class="button-container" style="display: flex; justify-content: center;">
+                <div class="button-stepper">
+                  <button mat-stroked-button class="boton-general btn boton-primary" (click)="manejarEntradaArchivos()" [disabled]="!puedeIniciarCargue">{{ 'cargue_snp.cargar' | translate }}</button>
                 </div>
-              } @else {
-                <div class="alert warning margin-y">
-                  <mat-icon class="icon">info</mat-icon>
-                  <span>{{ 'cargue_snp.consultar_primero' | translate }}</span>
-                </div>
-              }
+              </div>
             }
             @if (permisosListos && !puedeCargarSnp) {
               <div class="alert warning margin-y">
@@ -185,4 +172,95 @@
 
     </mat-step>
   </mat-stepper>
+
+  @if (popupAbierto) {
+    <div class="cargue-fondo">
+      <div class="cargue-popup" role="dialog" aria-modal="true" aria-labelledby="cargue-titulo">
+        <h2 id="cargue-titulo">{{ 'cargue_snp.popup_titulo' | translate }}</h2>
+
+        @if (cargando) {
+          <p>
+            {{ 'cargue_snp.popup_avance' | translate: { bloque: progreso?.bloque, totalBloques: progreso?.totalBloques, hechas: progreso?.filasProcesadas, total: progreso?.filasTotales } }}
+          </p>
+          <div class="barra" role="progressbar" [attr.aria-valuenow]="porcentaje" aria-valuemin="0" aria-valuemax="100">
+            <div class="barra-relleno" [style.width.%]="porcentaje"></div>
+          </div>
+          <p class="porcentaje">{{ porcentaje }} %</p>
+          @if (cancelarSolicitado) {
+            <p class="aviso">{{ 'cargue_snp.cancelando' | translate }}</p>
+          }
+          <p class="pista">{{ 'cargue_snp.no_cierre' | translate }}</p>
+          <div class="acciones">
+            <button mat-stroked-button type="button" (click)="cancelarCargue()" [disabled]="cancelarSolicitado">{{ 'cargue_snp.cancelar' | translate }}</button>
+          </div>
+        } @else if (resultado) {
+          <p class="estado-final" [class.estado-malo]="resultado.estado !== 'completo'">
+            @switch (resultado.estado) {
+              @case ('completo') { {{ 'cargue_snp.fin_completo' | translate }} }
+              @case ('cancelado') { {{ 'cargue_snp.fin_cancelado' | translate }} }
+              @default { {{ 'cargue_snp.fin_detenido' | translate }} {{ motivoDetencion }} }
+            }
+          </p>
+          <p>{{ 'cargue_snp.fin_resumen' | translate: { hechas: resultado.filasProcesadas, total: resultado.filasTotales } }}</p>
+          @if (resultado.lineasSinEnviar.length > 0) {
+            <p class="aviso">{{ 'cargue_snp.fin_sin_enviar' | translate: { n: resultado.lineasSinEnviar.length } }}</p>
+          }
+          @if (resultado.lineasSinProcesar.length > 0) {
+            <p class="aviso">{{ 'cargue_snp.fin_sin_procesar' | translate: { n: resultado.lineasSinProcesar.length } }}</p>
+          }
+          <table class="conteos">
+            <tbody>
+              @for (c of categoriasConResultado; track c) {
+                <tr><td>{{ 'cargue_snp.cat.' + c | translate }}</td><td class="num">{{ conteo(c) }}</td></tr>
+              }
+              @if (resultado.repetidasIguales > 0) {
+                <tr><td>{{ 'cargue_snp.repetidas_iguales' | translate }}</td><td class="num">{{ resultado.repetidasIguales }}</td></tr>
+              }
+            </tbody>
+          </table>
+          @if (resultado.detalle.length > 0) {
+            <h3>{{ 'cargue_snp.detalle_titulo' | translate }}</h3>
+            <div class="detalle-scroll">
+              <table class="detalle">
+                <thead>
+                  <tr>
+                    <th>{{ 'cargue_snp.csv.linea' | translate }}</th>
+                    <th>{{ 'cargue_snp.csv.snp' | translate }}</th>
+                    <th>{{ 'cargue_snp.csv.documento' | translate }}</th>
+                    <th>{{ 'cargue_snp.csv.categoria' | translate }}</th>
+                    <th>{{ 'cargue_snp.csv.motivo' | translate }}</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  @for (d of detalleEnPantalla; track $index) {
+                    <tr>
+                      <td>{{ d.Linea }}</td>
+                      <td>{{ d.Snp }}</td>
+                      <td>{{ d.Documento }}</td>
+                      <td>{{ 'cargue_snp.cat.' + d.Categoria | translate }}</td>
+                      <td>
+                        {{ d.Motivo }} {{ d.Nota }}
+                        @if (d.DocumentosInscripcion?.length) {
+                          ({{ 'cargue_snp.csv.documentos_persona' | translate }}: {{ d.DocumentosInscripcion!.join(' / ') }})
+                        }
+                      </td>
+                    </tr>
+                  }
+                </tbody>
+              </table>
+            </div>
+            @if (resultado.detalle.length > maxDetalleEnPantalla) {
+              <p class="pista">{{ 'cargue_snp.detalle_recortado' | translate: { n: maxDetalleEnPantalla, total: resultado.detalle.length } }}</p>
+            }
+          }
+          <div class="acciones">
+            @if (resultado.detalle.length > 0) {
+              <button mat-stroked-button type="button" (click)="descargarReporte()">{{ 'cargue_snp.descargar' | translate }}</button>
+            }
+            <button mat-stroked-button class="boton-general btn boton-primary" type="button" (click)="cerrarPopup()">{{ 'cargue_snp.cerrar' | translate }}</button>
+          </div>
+        }
+      </div>
+    </div>
+  }
 </div>

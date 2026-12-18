@@ -169,12 +169,6 @@ button-disabled {
   z-index: 1;
 }
 
-.loader-progreso {
-  margin-top: 16px;
-  font-weight: 500;
-  color: white;
-}
-
 .boton-general {
   justify-content: center;
   width: 103px;
@@ -198,4 +192,64 @@ button-disabled {
   .form-container {
     grid-template-columns: repeat(3, 1fr);
   }
+}
+.nota-filtro {
+  font-size: 0.9em;
+  opacity: 0.8;
+  margin: 8px 0;
+}
+
+.cargue-fondo {
+  position: fixed;
+  inset: 0;
+  background: rgba(0, 0, 0, 0.45);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  z-index: 1000;
+
+  .cargue-popup {
+    background: #fff;
+    color: #222;
+    border-radius: 8px;
+    padding: 24px;
+    width: min(900px, 94vw);
+    max-height: 90vh;
+    overflow-y: auto;
+  }
+
+  .barra {
+    height: 14px;
+    background: #e0e0e0;
+    border-radius: 7px;
+    overflow: hidden;
+  }
+
+  .barra-relleno {
+    height: 100%;
+    background: #03678F;
+    transition: width 0.3s;
+  }
+
+  .porcentaje { text-align: center; font-weight: bold; }
+  .aviso { color: #8a5a00; }
+  .estado-final { font-weight: bold; }
+  .estado-malo { color: #a12020; }
+  .pista { font-size: 0.85em; opacity: 0.75; }
+
+  .acciones {
+    display: flex;
+    justify-content: flex-end;
+    gap: 12px;
+    margin-top: 16px;
+  }
+
+  table.conteos { border-collapse: collapse; margin: 8px 0 16px; }
+  table.conteos td { padding: 4px 16px 4px 0; }
+  table.conteos td.num { text-align: right; font-weight: bold; }
+
+  .detalle-scroll { max-height: 280px; overflow: auto; border: 1px solid #ddd; }
+  table.detalle { border-collapse: collapse; width: 100%; font-size: 0.85em; }
+  table.detalle th, table.detalle td { padding: 4px 8px; text-align: left; border-bottom: 1px solid #eee; vertical-align: top; }
+  table.detalle th { position: sticky; top: 0; background: #f4f4f4; }
 }
