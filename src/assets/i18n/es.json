@@ -2870,6 +2870,12 @@
     "repetidas_iguales": "Filas repetidas con los mismos puntajes (cuentan como una)",
     "detalle_titulo": "Filas no guardadas y notas (ordenadas por línea del archivo)",
     "detalle_recortado": "Se muestran las primeras {{n}} de {{total}}. Descargue el reporte para ver todas.",
+        "buscar_etiqueta": "Buscar por documento o SNP",
+    "buscar_ayuda": "Mínimo 4 caracteres",
+    "buscar": "Buscar",
+    "limpiar_busqueda": "Ver listado",
+    "busqueda_resultados": "{{n}} resultado(s) (máximo {{max}}). La búsqueda considera el periodo y el programa consultados; el documento se busca en terceros (activo o no) y como documento del examen.",
+    "busqueda_sin_resultados": "Sin resultados en el periodo y programa consultados.",
     "cat": {
       "guardadas": "Guardadas",
       "ya_cargadas": "Ya cargadas",

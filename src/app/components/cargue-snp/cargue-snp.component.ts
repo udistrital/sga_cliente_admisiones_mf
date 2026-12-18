@@ -24,6 +24,10 @@ const CRITERIO_ICFES = 1;
 const TAMANO_BLOQUE = 200;
 /** Filas que se dibujan del detalle del reporte; el archivo CSV trae todas. */
 const MAX_DETALLE_EN_PANTALLA = 200;
+/** Resultados que devuelve como máximo la búsqueda por documento o SNP. */
+const MAX_RESULTADOS_BUSQUEDA = 50;
+const MIN_CARACTERES_BUSQUEDA = 4;
+const MAX_PERSONAS_POR_DOCUMENTO = 5;
 const CATEGORIAS = [
   'guardadas', 'ya_cargadas', 'no_encontradas', 'pendientes_separacion', 'prefijo_desconocido', 'con_observaciones',
   'conflicto', 'programa_sin_configuracion', 'documento_ambiguo', 'sin_ficha_icfes', 'fila_invalida', 'error_escritura',
@@ -42,6 +46,7 @@ export class CargueSnpComponent implements OnInit, OnDestroy {
     'IdentificacionActual',
     'NombreCompleto',
     'Correo',
+    'Telefono',
     'CodigoProyecto',
     'SNP',
     'Acciones'
@@ -82,6 +87,14 @@ export class CargueSnpComponent implements OnInit, OnDestroy {
   private cargados = new Set<number>();
   private filtroConsulta: { periodo: number, programa: number | null } | null = null;
   private pedidoPagina = 0;
+  private infoTelefonoId: number | null | undefined; // undefined = sin consultar; null = no se pudo resolver
+
+  // Búsqueda de una persona concreta (se resuelve en el servidor)
+  terminoBusqueda = '';
+  modoBusqueda = false;
+  resultadosBusqueda = 0;
+  readonly minCaracteresBusqueda = MIN_CARACTERES_BUSQUEDA;
+  readonly maxResultadosBusqueda = MAX_RESULTADOS_BUSQUEDA;
 
   loading = false;
 
@@ -296,6 +309,7 @@ export class CargueSnpComponent implements OnInit, OnDestroy {
     this.filtroConsulta = filtro;
     this.consultado = true;
     if (primeraPagina) this.pageIndex = 0;
+    if (primeraPagina) { this.modoBusqueda = false; this.terminoBusqueda = ''; }
     await this.cargarPagina();
   }
 
@@ -321,21 +335,63 @@ export class CargueSnpComponent implements OnInit, OnDestroy {
     const fichas = await this.consultar(this.inscripcionService,
       'inscripcion_pregrado?limit=' + this.pageSize + '&offset=' + offset + '&sortby=Id&order=asc&query=' + this.consultaFichas(filtro),
       'admision.inscripciones_error');
+    const filas = await this.construirFilas(fichas, offset);
+    if (pedido !== this.pedidoPagina) return; // llegó una página más nueva
+    this.filas = filas;
+  }
+
+  /** Teléfono principal: una consulta por página a info_complementaria_tercero (tipo TELEFONO), la más reciente de cada persona. */
+  private async telefonosDe(personas: number[]): Promise<Map<number, string>> {
+    const resultado = new Map<number, string>();
+    if (personas.length === 0) return resultado;
+    try {
+      if (this.infoTelefonoId === undefined) {
+        const tipos = await this.consultarSinAviso(this.tercerosService, 'info_complementaria?limit=1&fields=Id&query=Activo:true,CodigoAbreviacion:TELEFONO');
+        this.infoTelefonoId = tipos.length > 0 ? Number(tipos[0].Id) : null;
+      }
+      if (this.infoTelefonoId === null) return resultado;
+      const filas = await this.consultarSinAviso(this.tercerosService,
+        'info_complementaria_tercero?limit=0&sortby=Id&order=desc&query=Activo:true,InfoComplementariaId.Id:' + this.infoTelefonoId
+        + ',TerceroId.Id__in:' + personas.join('|'));
+      for (const f of filas) {
+        const id = Number(f.TerceroId?.Id ?? f.TerceroId);
+        if (resultado.has(id)) continue; // ya está la más reciente
+        try {
+          const dato = typeof f.Dato === 'string' ? JSON.parse(f.Dato) : f.Dato;
+          if (dato?.principal) resultado.set(id, String(dato.principal));
+        } catch { /* dato ilegible: la persona queda sin teléfono */ }
+      }
+    } catch { /* el teléfono es un dato accesorio: si falla, la fila sale sin él */ }
+    return resultado;
+  }
+
+  private consultarSinAviso(servicio: { get: (e: string) => any }, endpoint: string): Promise<any[]> {
+    return new Promise((resolve, reject) => {
+      servicio.get(endpoint).subscribe({
+        next: (res: any) => resolve(this.listaDeRegistros(res)),
+        error: (e: any) => reject(e),
+      });
+    });
+  }
+
+  /** Nombres, documentos y teléfonos solo de las personas de las fichas que se muestran: una petición de cada tipo. */
+  private async construirFilas(fichas: any[], offset: number): Promise<any[]> {
     const personas = [...new Set<number>(fichas.map((f: any) => Number(f.InscripcionId?.PersonaId)).filter(n => !!n))];
     let terceros: any[] = [];
     let documentos: any[] = [];
+    let telefonos = new Map<number, string>();
     let sinDatosTercero = false;
     if (personas.length > 0) {
       try {
-        [terceros, documentos] = await Promise.all([
+        [terceros, documentos, telefonos] = await Promise.all([
           this.consultar(this.tercerosService, 'tercero?limit=0&query=Activo:true,Id__in:' + personas.join('|'), 'cargue_snp.error_terceros'),
           this.consultar(this.tercerosService, 'datos_identificacion?limit=0&query=Activo:true,TerceroId.Id__in:' + personas.join('|'), 'cargue_snp.error_terceros'),
+          this.telefonosDe(personas),
         ]);
       } catch {
         sinDatosTercero = true; // la lista se muestra sin nombres; el aviso ya salió
       }
     }
-    if (pedido !== this.pedidoPagina) return; // llegó una página más nueva
     const nombrePorId = new Map<number, any>(terceros.map((t: any) => [Number(t.Id), t]));
     const documentosPorId = new Map<number, string[]>();
     for (const d of documentos) {
@@ -343,20 +399,77 @@ export class CargueSnpComponent implements OnInit, OnDestroy {
       if (!documentosPorId.has(id)) documentosPorId.set(id, []);
       documentosPorId.get(id)!.push(String(d.Numero));
     }
-    this.filas = fichas.map((ficha: any, i: number) => {
+    return fichas.map((ficha: any, i: number) => {
       const insc = ficha.InscripcionId || {};
-      const tercero = nombrePorId.get(Number(insc.PersonaId));
+      const persona = Number(insc.PersonaId);
+      const tercero = nombrePorId.get(persona);
       return {
         numeral: offset + i + 1,
         num_doc_icfes: ficha.NumeroIdentificacionIcfes,
-        num_doc_actual: (documentosPorId.get(Number(insc.PersonaId)) || []).join(' / '),
+        num_doc_actual: (documentosPorId.get(persona) || []).join(' / '),
         nombre_completo: tercero?.NombreCompleto ?? (sinDatosTercero ? '' : this.translate.instant('cargue_snp.sin_datos_tercero')),
         correo: tercero?.UsuarioWSO2 ?? '',
+        telefono: telefonos.get(persona) ?? '',
         cod_proyecto: this.nombreProyecto.get(Number(insc.ProgramaAcademicoId)) ?? insc.ProgramaAcademicoId,
         snp: ficha.CodigoIcfes,
         estado_carga: this.cargados.has(Number(insc.Id)),
       };
     });
+  }
+
+  // ---------------------------------------------------------------------------------------------------------------
+  // Búsqueda de una persona por documento o SNP (resuelta en el servidor, dentro del periodo y programa consultados)
+
+  /**
+   * Busca por (a) código SNP (parcial, sin distinguir mayúsculas), (b) documento con que se presentó el examen, que guarda
+   * la ficha, y (c) documento en terceros, activo o no, y de ahí las inscripciones de esa persona. Une los resultados.
+   */
+  async buscar() {
+    const filtro = this.filtroConsulta;
+    const termino = this.terminoBusqueda.trim();
+    if (!filtro || termino.length < MIN_CARACTERES_BUSQUEDA) return;
+    const pedido = ++this.pedidoPagina;
+    this.loading = true;
+    try {
+      const base = 'inscripcion_pregrado?limit=' + MAX_RESULTADOS_BUSQUEDA + '&sortby=Id&order=asc&query=' + this.consultaFichas(filtro);
+      const consultas: Promise<any[]>[] = [
+        this.consultar(this.inscripcionService, base + ',CodigoIcfes__icontains:' + encodeURIComponent(termino), 'admision.inscripciones_error'),
+      ];
+      if (/^\d{1,15}$/.test(termino)) {
+        consultas.push(this.consultar(this.inscripcionService, base + ',NumeroIdentificacionIcfes:' + termino, 'admision.inscripciones_error'));
+        consultas.push((async () => {
+          const docs = await this.consultar(this.tercerosService, 'datos_identificacion?limit=' + MAX_PERSONAS_POR_DOCUMENTO + '&fields=TerceroId&query=Numero:' + termino, 'cargue_snp.error_terceros');
+          const personas = [...new Set<number>(docs.map((d: any) => Number(d.TerceroId?.Id ?? d.TerceroId)).filter(n => !!n))].slice(0, MAX_PERSONAS_POR_DOCUMENTO);
+          const porPersona = await Promise.all(personas.map(id =>
+            this.consultar(this.inscripcionService, base + ',InscripcionId.PersonaId:' + id, 'admision.inscripciones_error')));
+          return porPersona.flat();
+        })());
+      }
+      const unidas = new Map<number, any>();
+      for (const lista of await Promise.all(consultas)) for (const f of lista) unidas.set(Number(f.Id), f);
+      const fichas = [...unidas.values()].sort((a, b) => Number(a.Id) - Number(b.Id)).slice(0, MAX_RESULTADOS_BUSQUEDA);
+      const filas = await this.construirFilas(fichas, 0);
+      if (pedido !== this.pedidoPagina) return;
+      this.filas = filas;
+      this.modoBusqueda = true;
+      this.resultadosBusqueda = filas.length;
+    } catch {
+      // el aviso ya se mostró
+    } finally {
+      this.loading = false;
+    }
+  }
+
+  async limpiarBusqueda() {
+    this.terminoBusqueda = '';
+    if (!this.modoBusqueda) return;
+    this.modoBusqueda = false;
+    this.loading = true;
+    try {
+      await this.cargarPagina();
+    } catch { /* el aviso ya se mostró */ } finally {
+      this.loading = false;
+    }
   }
 
   // ---------------------------------------------------------------------------------------------------------------

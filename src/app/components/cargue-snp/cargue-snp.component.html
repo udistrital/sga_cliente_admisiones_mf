@@ -99,6 +99,21 @@
         <br><br>
         <mat-card>
           <mat-card-content>
+            <div class="busqueda">
+              <mat-form-field class="filtro">
+                <mat-label>{{ 'cargue_snp.buscar_etiqueta' | translate }}</mat-label>
+                <input matInput [(ngModel)]="terminoBusqueda" (keyup.enter)="buscar()" [placeholder]="'cargue_snp.buscar_ayuda' | translate" autocomplete="off">
+              </mat-form-field>
+              <button mat-stroked-button type="button" (click)="buscar()" [disabled]="terminoBusqueda.trim().length < minCaracteresBusqueda || !consultado">{{ 'cargue_snp.buscar' | translate }}</button>
+              @if (modoBusqueda) {
+                <button mat-stroked-button type="button" (click)="limpiarBusqueda()">{{ 'cargue_snp.limpiar_busqueda' | translate }}</button>
+              }
+            </div>
+            @if (modoBusqueda) {
+              <p class="nota-filtro">
+                {{ (resultadosBusqueda > 0 ? 'cargue_snp.busqueda_resultados' : 'cargue_snp.busqueda_sin_resultados') | translate: { n: resultadosBusqueda, max: maxResultadosBusqueda } }}
+              </p>
+            }
             <div class="table-container" style="overflow-x: auto;">
               <table mat-table [dataSource]="filas" class="mat-elevation-z8 scrollable-table">
                 <ng-container matColumnDef="Orden">
@@ -126,6 +141,11 @@
                   <td mat-cell *matCellDef="let row"> {{row.correo}} </td>
                 </ng-container>
 
+                <ng-container matColumnDef="Telefono">
+                  <th mat-header-cell *matHeaderCellDef class="subHeaders">{{ 'listado_pregrado.telefono' | translate }}</th>
+                  <td mat-cell *matCellDef="let row"> {{row.telefono}} </td>
+                </ng-container>
+
                 <ng-container matColumnDef="CodigoProyecto">
                   <th mat-header-cell *matHeaderCellDef class="subHeaders">{{ 'listado_pregrado.codigo_proyecto' | translate }}</th>
                   <td mat-cell *matCellDef="let row"> {{row.cod_proyecto}} </td>
@@ -149,7 +169,7 @@
                 <tr mat-row *matRowDef="let row; columns: colums"></tr>
 
               </table>
-              <mat-paginator [length]="totalInscritos" [pageIndex]="pageIndex" [pageSize]="pageSize" [pageSizeOptions]="[5, 10, 25, 100]" (page)="cambiarPagina($event)" aria-label="Select page of users"></mat-paginator>
+              <mat-paginator [hidden]="modoBusqueda" [length]="totalInscritos" [pageIndex]="pageIndex" [pageSize]="pageSize" [pageSizeOptions]="[5, 10, 25, 100]" (page)="cambiarPagina($event)" aria-label="Select page of users"></mat-paginator>
             </div>
 
             @if (puedeCargarSnp) {

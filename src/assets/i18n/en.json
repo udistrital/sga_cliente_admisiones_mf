@@ -2763,6 +2763,12 @@
         "repetidas_iguales": "Repeated rows with the same scores (count as one)",
         "detalle_titulo": "Rows not saved and notes (ordered by file line)",
         "detalle_recortado": "Showing the first {{n}} of {{total}}. Download the report to see all.",
+                "buscar_etiqueta": "Search by document or SNP",
+        "buscar_ayuda": "At least 4 characters",
+        "buscar": "Search",
+        "limpiar_busqueda": "Show list",
+        "busqueda_resultados": "{{n}} result(s) (maximum {{max}}). The search uses the queried period and program; the document is searched in people records (active or not) and as the exam document.",
+        "busqueda_sin_resultados": "No results in the queried period and program.",
         "cat": {
             "guardadas": "Saved",
             "ya_cargadas": "Already loaded",

@@ -253,3 +253,10 @@ button-disabled {
   table.detalle th, table.detalle td { padding: 4px 8px; text-align: left; border-bottom: 1px solid #eee; vertical-align: top; }
   table.detalle th { position: sticky; top: 0; background: #f4f4f4; }
 }
+
+.busqueda {
+  display: flex;
+  align-items: baseline;
+  gap: 12px;
+  flex-wrap: wrap;
+}
