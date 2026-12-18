@@ -1,120 +1,90 @@
-<div>
+<div class="pagina-snp">
   <div [class.loader-div]="loading">
     <mat-spinner *ngIf="loading" diameter="100" color="primary"></mat-spinner>
   </div>
-  <mat-stepper orientation="vertical" [linear]="isLinear" #stepper>
-    <mat-step [stepControl]="firstFormGroup">
-      <ng-template matStepLabel>{{ 'listado_pregrado.listar' | translate }}</ng-template>
 
-      <mat-card>
-        
-        <br><br>
+  <!-- Números globales: del periodo completo (y del programa, si se filtró) -->
+  <fieldset class="seccion">
+    <legend>{{ 'cargue_snp.numeros_globales' | translate }}</legend>
+    <div class="cifras">
+      <div class="cifra">
+        <span class="cifra-etiqueta">{{ 'cargue_snp.total' | translate }}</span>
+        <span class="cifra-valor">{{ consultado ? totalInscritos : '–' }}</span>
+      </div>
+      <div class="cifra">
+        <span class="cifra-etiqueta">{{ 'cargue_snp.pendientes' | translate }}</span>
+        <span class="cifra-valor">{{ consultado ? inscritosPendientes : '–' }}</span>
+      </div>
+      <div class="cifra">
+        <span class="cifra-etiqueta">{{ 'cargue_snp.cargados' | translate }}</span>
+        <span class="cifra-valor">{{ consultado ? inscritosCargados : '–' }}</span>
+      </div>
+    </div>
+  </fieldset>
 
-        <mat-card-content>
-          <div class="form-container">
+  <!-- Filtrado inicial: solo el periodo es obligatorio -->
+  <fieldset class="seccion">
+    <legend>{{ 'cargue_snp.filtrado_inicial' | translate }}</legend>
+    <div class="form-container">
+      <div>
+        <mat-form-field [formGroup]="firstFormGroup" subscriptSizing="dynamic">
+          <mat-label>{{ 'listado_pregrado.seleccion_periodo' | translate }}</mat-label>
+          <mat-select formControlName="validatorPeriodo" required>
+            <mat-option *ngFor="let periodo of periodos" [value]="periodo.Id">{{periodo.Nombre}}</mat-option>
+          </mat-select>
+        </mat-form-field>
+      </div>
 
-            <div>
-              <mat-card-subtitle>{{ 'listado_pregrado.periodo' | translate }}</mat-card-subtitle>
-              <mat-form-field [formGroup]="firstFormGroup">
-                <mat-label>{{ 'listado_pregrado.seleccion_periodo' | translate }}</mat-label>
-                <mat-select formControlName="validatorPeriodo" required>
-                  <mat-option *ngFor="let periodo of periodos" [value]="periodo.Id">{{periodo.Nombre}}</mat-option>
-                </mat-select>
-              </mat-form-field>
-            </div>
+      <div>
+        <mat-form-field [formGroup]="firstFormGroup" subscriptSizing="dynamic">
+          <mat-label>{{ 'listado_pregrado.seleccion_facultad' | translate }} ({{ 'cargue_snp.filtro_opcional' | translate }})</mat-label>
+          <mat-select formControlName="validatorFacultad" (selectionChange)="onFacultadChange($event)">
+            <mat-option *ngFor="let facultad of facultades" [value]="facultad.Id">{{facultad.Nombre}}</mat-option>
+          </mat-select>
+        </mat-form-field>
+      </div>
 
-            <div>
-              <mat-card-subtitle>{{ 'listado_pregrado.facultad' | translate }} ({{ 'cargue_snp.filtro_opcional' | translate }})</mat-card-subtitle>
-              <mat-form-field [formGroup]="firstFormGroup">
-                <mat-label>{{ 'listado_pregrado.seleccion_facultad' | translate }}</mat-label>
-                <mat-select formControlName="validatorFacultad" (selectionChange)="onFacultadChange($event)">
-                  <mat-option *ngFor="let facultad of facultades" [value]="facultad.Id">{{facultad.Nombre}}</mat-option>
-                </mat-select>
-              </mat-form-field>
-            </div>
+      <div>
+        <mat-form-field [formGroup]="firstFormGroup" subscriptSizing="dynamic">
+          <mat-label>{{ 'listado_pregrado.seleccion_proyecto' | translate }} ({{ 'cargue_snp.filtro_opcional' | translate }})</mat-label>
+          <mat-select formControlName="validatorProyecto">
+            <mat-option *ngFor="let proyecto of proyectosCurriculares" [value]="proyecto.Id">{{proyecto.Nombre}}</mat-option>
+          </mat-select>
+        </mat-form-field>
+      </div>
+    </div>
 
-            <div>
-              <mat-card-subtitle>{{ 'listado_pregrado.proyecto_curricular' | translate }} ({{ 'cargue_snp.filtro_opcional' | translate }})</mat-card-subtitle>
-              <mat-form-field [formGroup]="firstFormGroup">
-                <mat-label>{{ 'listado_pregrado.seleccion_proyecto' | translate }}</mat-label>
-                <mat-select formControlName="validatorProyecto">
-                  <mat-option *ngFor="let proyecto of proyectosCurriculares" [value]="proyecto.Id">{{proyecto.Nombre}}</mat-option>
-                </mat-select>
-              </mat-form-field>
-            </div>
+    <p class="nota-filtro">{{ 'cargue_snp.nota_filtro' | translate }}</p>
 
-          </div>
+    <div class="fila-acciones">
+      <button mat-stroked-button type="button" (click)="limpiarFiltroPrograma()">{{ 'cargue_snp.quitar_filtro' | translate }}</button>
+      <button mat-stroked-button class="boton-primary" type="button" (click)="generarBusqueda()" [disabled]="!firstFormGroup.valid || cargando">{{ 'listado_pregrado.consultar' | translate }}</button>
+      <button mat-stroked-button class="boton-primary" type="button" (click)="manejarEntradaArchivos()" [disabled]="!puedeIniciarCargue" [attr.title]="tituloCargar">{{ 'cargue_snp.cargar' | translate }}</button>
+    </div>
+  </fieldset>
 
-          <p class="nota-filtro">{{ 'cargue_snp.nota_filtro' | translate }}</p>
-
-        <div class="button-stepper">
-          <button mat-stroked-button type="button" (click)="limpiarFiltroPrograma()">{{ 'cargue_snp.quitar_filtro' | translate }}</button>
-          <button mat-stroked-button class="boton-general btn boton-primary" (click)="generarBusqueda(stepper)" [disabled]="!firstFormGroup.valid || cargando" [ngClass]="{'button-disabled': !firstFormGroup.valid}">{{ 'listado_pregrado.consultar' | translate }}</button>
-          @if (puedeCargarSnp) {
-            <button mat-stroked-button class="boton-general btn boton-primary" (click)="manejarEntradaArchivos()" [disabled]="!puedeIniciarCargue">{{ 'cargue_snp.cargar' | translate }}</button>
-          }
-        </div>
-
-        </mat-card-content>
-      </mat-card>
-
-    </mat-step>
-    <mat-step [stepControl]="secondFormGroup">
-      <ng-template matStepLabel>{{ 'cargue_snp.tabla_resumen' | translate }}</ng-template>
-      <br><br>
-        <mat-card>
-          <mat-card-header>
-            <mat-card-title>{{ 'listado_pregrado.resumen_estado' | translate }}</mat-card-title>
-          </mat-card-header>
-          <br><br>
-          <mat-card-content>
-            <mat-grid-list cols="3" rowHeight="40px">
-              <!-- Elemento 1 -->
-              <mat-grid-tile colspan="3" rowspan="1" [style.background]="tiles[0].color" [style.color]="tiles[0].textColor">
-                <h6>{{ 'cargue_snp.tabla_resumen' | translate }}</h6>
-                
-              </mat-grid-tile>
-              
-              <!-- Elemento 2 -->
-              <mat-grid-tile colspan="1" rowspan="2" [style.background]="tiles[1].color" [style.color]="tiles[1].textColor">
-                <p>{{ 'cargue_snp.total' | translate }}</p>
-                <p>{{ totalInscritos }}</p>
-              </mat-grid-tile>
-              
-              <!-- Elemento 3 -->
-              <mat-grid-tile colspan="1" rowspan="2" [style.background]="tiles[2].color" [style.color]="tiles[2].textColor">
-                <p>{{ 'cargue_snp.pendientes' | translate }}</p>
-                <p>{{ inscritosPendientes }}</p>
-              </mat-grid-tile>
-              
-              <!-- Elemento 4 -->
-              <mat-grid-tile colspan="1" rowspan="2" [style.background]="tiles[3].color" [style.color]="tiles[3].textColor">
-                <p>{{ 'cargue_snp.cargados' | translate }}</p>
-                <p>{{ inscritosCargados }}</p>
-              </mat-grid-tile>
-              
-            </mat-grid-list>
-          </mat-card-content>
-        </mat-card>
-        <br><br>
-        <mat-card>
-          <mat-card-content>
-            <div class="busqueda">
-              <mat-form-field class="filtro">
-                <mat-label>{{ 'cargue_snp.buscar_etiqueta' | translate }}</mat-label>
-                <input matInput [(ngModel)]="terminoBusqueda" (keyup.enter)="buscar()" [placeholder]="'cargue_snp.buscar_ayuda' | translate" autocomplete="off">
-              </mat-form-field>
-              <button mat-stroked-button type="button" (click)="buscar()" [disabled]="terminoBusqueda.trim().length < minCaracteresBusqueda || !consultado">{{ 'cargue_snp.buscar' | translate }}</button>
-              @if (modoBusqueda) {
-                <button mat-stroked-button type="button" (click)="limpiarBusqueda()">{{ 'cargue_snp.limpiar_busqueda' | translate }}</button>
-              }
-            </div>
-            @if (modoBusqueda) {
-              <p class="nota-filtro">
-                {{ (resultadosBusqueda > 0 ? 'cargue_snp.busqueda_resultados' : 'cargue_snp.busqueda_sin_resultados') | translate: { n: resultadosBusqueda, max: maxResultadosBusqueda } }}
-              </p>
-            }
-            <div class="table-container" style="overflow-x: auto;">
+  <!-- Listado -->
+  <fieldset class="seccion">
+    <legend>{{ 'cargue_snp.listado' | translate }}</legend>
+    @if (!consultado) {
+      <p class="nota-filtro">{{ 'cargue_snp.consultar_primero' | translate }}</p>
+    } @else {
+      <div class="busqueda">
+        <mat-form-field class="campo-busqueda" subscriptSizing="dynamic">
+          <mat-label>{{ 'cargue_snp.buscar_etiqueta' | translate }}</mat-label>
+          <input matInput [(ngModel)]="terminoBusqueda" (keyup.enter)="buscar()" [placeholder]="'cargue_snp.buscar_ayuda' | translate" autocomplete="off">
+        </mat-form-field>
+        <button mat-stroked-button class="boton-primary" type="button" (click)="buscar()" [disabled]="terminoBusqueda.trim().length < minCaracteresBusqueda">{{ 'cargue_snp.buscar' | translate }}</button>
+        @if (modoBusqueda) {
+          <button mat-stroked-button type="button" (click)="limpiarBusqueda()">{{ 'cargue_snp.limpiar_busqueda' | translate }}</button>
+        }
+      </div>
+      @if (modoBusqueda) {
+        <p class="nota-filtro">
+          {{ (resultadosBusqueda > 0 ? 'cargue_snp.busqueda_resultados' : 'cargue_snp.busqueda_sin_resultados') | translate: { n: resultadosBusqueda, max: maxResultadosBusqueda } }}
+        </p>
+      }
+      <div class="table-container" style="overflow-x: auto;">
               <table mat-table [dataSource]="filas" class="mat-elevation-z8 scrollable-table">
                 <ng-container matColumnDef="Orden">
                   <th mat-header-cell *matHeaderCellDef class="subHeaders">{{ 'listado_pregrado.orden' | translate }}</th>
@@ -169,29 +139,10 @@
                 <tr mat-row *matRowDef="let row; columns: colums"></tr>
 
               </table>
-              <mat-paginator [hidden]="modoBusqueda" [length]="totalInscritos" [pageIndex]="pageIndex" [pageSize]="pageSize" [pageSizeOptions]="[5, 10, 25, 100]" (page)="cambiarPagina($event)" aria-label="Select page of users"></mat-paginator>
-            </div>
-
-            @if (puedeCargarSnp) {
-              <div class="button-container" style="display: flex; justify-content: center;">
-                <div class="button-stepper">
-                  <button mat-stroked-button class="boton-general btn boton-primary" (click)="manejarEntradaArchivos()" [disabled]="!puedeIniciarCargue">{{ 'cargue_snp.cargar' | translate }}</button>
-                </div>
-              </div>
-            }
-            @if (permisosListos && !puedeCargarSnp) {
-              <div class="alert warning margin-y">
-                <mat-icon class="icon">lock</mat-icon>
-                <span>{{ 'cargue_snp.sin_permiso_cargar' | translate }}</span>
-              </div>
-            }
-
-
-          </mat-card-content>
-        </mat-card>
-
-    </mat-step>
-  </mat-stepper>
+        <mat-paginator [hidden]="modoBusqueda" [length]="totalInscritos" [pageIndex]="pageIndex" [pageSize]="pageSize" [pageSizeOptions]="[5, 10, 25, 100]" (page)="cambiarPagina($event)" aria-label="Select page of users"></mat-paginator>
+      </div>
+    }
+  </fieldset>
 
   @if (popupAbierto) {
     <div class="cargue-fondo">

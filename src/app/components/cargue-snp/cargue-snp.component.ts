@@ -1,7 +1,6 @@
 import { Component, HostListener, OnDestroy, OnInit } from '@angular/core';
 import { FormBuilder, Validators } from '@angular/forms';
 import { PageEvent } from '@angular/material/paginator';
-import { MatStepper } from '@angular/material/stepper';
 import { TranslateService } from '@ngx-translate/core';
 import { OikosService } from 'src/app/services/oikos.service';
 import { ParametrosService } from 'src/app/services/parametros.service';
@@ -58,17 +57,6 @@ export class CargueSnpComponent implements OnInit, OnDestroy {
     validatorFacultad: [''],
     validatorProyecto: [''],
   });
-  secondFormGroup = this._formBuilder.group({
-    secondCtrl: ['', Validators.required],
-  });
-  isLinear = true;
-
-  tiles = [
-    { cols: 3, rows: 1, color: '#03678F', textColor: 'white' },
-    { cols: 1, rows: 2, color: 'white', textColor: 'black' },
-    { cols: 1, rows: 2, color: 'white', textColor: 'black' },
-    { cols: 1, rows: 2, color: 'white', textColor: 'black' },
-  ];
 
   periodos!: any[];
   facultades!: any[];
@@ -170,6 +158,14 @@ export class CargueSnpComponent implements OnInit, OnDestroy {
   /** El cargue solo necesita el periodo y el permiso; el programa es solo un filtro de consulta. */
   get puedeIniciarCargue(): boolean {
     return this.puedeCargarSnp && !!this.firstFormGroup.get('validatorPeriodo')?.value && !this.cargando;
+  }
+
+  /** Por qué el botón de cargar está deshabilitado (vacío si está habilitado). */
+  get tituloCargar(): string {
+    if (this.cargando) return '';
+    if (!this.puedeCargarSnp) return this.translate.instant('cargue_snp.sin_permiso_cargar');
+    if (!this.firstFormGroup.get('validatorPeriodo')?.value) return this.translate.instant('cargue_snp.seleccione_periodo_cargar');
+    return '';
   }
 
   // ---------------------------------------------------------------------------------------------------------------
@@ -276,12 +272,11 @@ export class CargueSnpComponent implements OnInit, OnDestroy {
       + (f.programa !== null ? ',RequisitoProgramaAcademicoId.ProgramaAcademicoId:' + f.programa : '');
   }
 
-  async generarBusqueda(stepper?: MatStepper) {
+  async generarBusqueda() {
     if (!this.firstFormGroup.get('validatorPeriodo')?.value) return;
     this.loading = true;
     try {
       await this.refrescarConsulta({ periodo: this.periodoElegido, programa: this.programaElegido }, true);
-      stepper?.next();
     } catch (err) {
       // los servicios que fallan ya muestran su propio aviso; lo demás es un error inesperado
       if (!Array.isArray(err)) {

@@ -193,11 +193,6 @@ button-disabled {
     grid-template-columns: repeat(3, 1fr);
   }
 }
-.nota-filtro {
-  font-size: 0.9em;
-  opacity: 0.8;
-  margin: 8px 0;
-}
 
 .cargue-fondo {
   position: fixed;
@@ -254,9 +249,101 @@ button-disabled {
   table.detalle th { position: sticky; top: 0; background: #f4f4f4; }
 }
 
+
+.pagina-snp {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+}
+
+// Secciones con título, como en el mockup (Números globales, Filtrado inicial, Listado)
+fieldset.seccion {
+  border: 1px solid #c5d3dc;
+  border-radius: 8px;
+  margin: 0;
+  padding: 8px 20px 20px;
+  min-width: 0;
+
+  legend {
+    background: #03678f;
+    color: #fff;
+    border-radius: 4px;
+    padding: 2px 14px;
+    font-size: 0.95em;
+  }
+}
+
+.cifras {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 16px;
+}
+
+.cifra {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  border: 1px solid #333;
+  border-radius: 6px;
+  padding: 6px 16px;
+  white-space: nowrap;
+
+  .cifra-valor {
+    min-width: 3ch;
+    text-align: right;
+    font-weight: bold;
+  }
+}
+
+.nota-filtro {
+  font-size: 0.9em;
+  opacity: 0.8;
+  margin: 12px 0 0;
+}
+
+// Botones en una sola fila, alineados y con el texto en una línea
+.fila-acciones {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px;
+  margin-top: 16px;
+
+  button {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: auto;
+    min-width: 150px;
+    height: 36px;
+    padding: 0 20px;
+    white-space: nowrap;
+  }
+}
+
+.boton-primary:disabled,
+.boton-primary[disabled] {
+  background-color: #e0e0e0 !important;
+  border-color: #bdbdbd !important;
+  color: #757575 !important;
+  cursor: not-allowed;
+}
+
 .busqueda {
   display: flex;
-  align-items: baseline;
+  align-items: center;
   gap: 12px;
   flex-wrap: wrap;
+  margin-bottom: 8px;
+
+  .campo-busqueda {
+    flex: 1 1 320px;
+    max-width: 520px;
+  }
+
+  button {
+    white-space: nowrap;
+    height: 36px;
+  }
 }
