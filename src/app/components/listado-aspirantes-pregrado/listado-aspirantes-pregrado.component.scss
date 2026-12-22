@@ -192,29 +192,28 @@ mat-table {
   border-radius: 0.25rem;
   margin-bottom: 0.3rem;
 }
-.status-indicator.active {
+.status-indicator {
   color: white;
+  text-align: center;
+  white-space: nowrap;
+}
+.status-indicator.pago {
   background-color: var(--success-accent);
 }
-.status-indicator.inactive {
-  color: white;
+.status-indicator.pendiente {
+  color: #3a2c00;
+  background-color: #f2c94c;
+}
+.status-indicator.vencido {
   background-color: var(--danger-base);
 }
-
-.contenedor-resumen .titulo-resumen {
-  background-color: var(--primary);
-  text-align: center;
-  padding: 15px;
-  color: white;
+.status-indicator.neutro {
+  background-color: #6b7a86;
 }
-
-.contenedor-resumen ul {
-  list-style: none;
-  display: grid;
-  grid-template-columns: repeat(6, 1fr);
-  gap: 10px;
-  margin: 10px;
-  text-align: center;
+.status-indicator.sin-verificar {
+  color: #3a2c00;
+  background-color: #fff3cd;
+  border: 1px dashed #b38600;
 }
 
 @media(width > 580px) {
@@ -229,20 +228,84 @@ mat-table {
   }
 }
 
-@media(width < 950px) {
-  .contenedor-resumen ul {
-    grid-template-columns: repeat(4, 1fr);
+.pagina-listado {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+}
+
+fieldset.seccion {
+  border: 1px solid #c5d3dc;
+  border-radius: 8px;
+  margin: 0;
+  padding: 8px 20px 20px;
+  min-width: 0;
+
+  legend {
+    background: #03678f;
+    color: #fff;
+    border-radius: 4px;
+    padding: 2px 14px;
+    font-size: 0.95em;
   }
 }
 
-@media(width < 750px) {
-  .contenedor-resumen ul {
-    grid-template-columns: repeat(3, 1fr);
+.cifras {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 16px;
+}
+
+.cifra {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  border: 1px solid #333;
+  border-radius: 6px;
+  padding: 6px 16px;
+  white-space: nowrap;
+
+  .cifra-valor {
+    min-width: 3ch;
+    text-align: right;
+    font-weight: bold;
   }
 }
 
-@media(width < 550px) {
-  .contenedor-resumen ul {
-    grid-template-columns: repeat(1, 1fr);
+.nota-filtro {
+  font-size: 0.9em;
+  opacity: 0.8;
+  margin: 12px 0 0;
+}
+
+.aviso-listado {
+  background: #fff3cd;
+  border: 1px solid #b38600;
+  border-radius: 4px;
+  padding: 8px 12px;
+  margin: 0 0 12px;
+}
+
+.fila-acciones {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px;
+  margin-top: 16px;
+
+  button {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: auto;
+    min-width: 150px;
+    white-space: nowrap;
   }
+}
+
+.campo-edicion {
+  width: 100%;
+  min-width: 130px;
+  padding: 4px 6px;
 }
