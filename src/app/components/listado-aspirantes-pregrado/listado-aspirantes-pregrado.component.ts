@@ -1,5 +1,5 @@
 import { Component, HostListener, OnDestroy } from '@angular/core';
-import { FormBuilder, Validators } from '@angular/forms';
+import { FormBuilder, FormControl, Validators } from '@angular/forms';
 import { MatTableDataSource } from '@angular/material/table';
 import { PageEvent } from '@angular/material/paginator';
 import { TranslateService } from '@ngx-translate/core';
@@ -13,7 +13,7 @@ import { ProyectoAcademicoService } from 'src/app/services/proyecto_academico.se
 import { SgaAdmisionesMid } from 'src/app/services/sga_admisiones_mid.service';
 import {
   BloqueDescarga, CATEGORIAS_REPORTE, Consolidado, consolidar, contenidoArchivo, ErrorBloque, Excluido, excluidosACsv,
-  LIMITE_BLOQUE, ProgresoDescarga, recorrerPeriodo, ResultadoRecorrido,
+  LIMITE_BLOQUE, motivoDeExcluido, ProgresoDescarga, recorrerPeriodo, ResultadoRecorrido, textoDeExcluido,
 } from './descarga-snp.util';
 
 /** Prefijos de SNP válidos (los mismos que acepta el cargue de la #386: AC bachillerato, VG validación). */
@@ -79,7 +79,15 @@ export class ListadoAspirantesPregradoComponent implements OnDestroy {
   sinDatosPersona = false;
   pageIndex = 0;
   pageSize = 25;
-  private filtroConsulta: { periodo: number, programa: number | null, facultad: number | null } | null = null;
+  /** Total que usa el paginador: las coincidencias si hay búsqueda, si no las fichas del alcance. */
+  totalListado = 0;
+  /** Texto de la caja de búsqueda y el que se aplicó a la consulta en pantalla. */
+  readonly busquedaControl = new FormControl('', { nonNullable: true });
+  busquedaAplicada = '';
+  busquedaTruncada = false;
+  /** Periodo de la última consulta que terminó bien: la descarga solo se habilita para ese periodo. */
+  periodoConsultado: number | null = null;
+  private filtroConsulta: { periodo: number, programa: number | null, facultad: number | null, busqueda: string } | null = null;
   private pedidoPagina = 0;
 
   // Edición de una fila (SNP y documento con que se presentó el examen)
@@ -95,6 +103,7 @@ export class ListadoAspirantesPregradoComponent implements OnDestroy {
   progresoDescarga: ProgresoDescarga | null = null;
   resultadoDescarga: { recorrido: ResultadoRecorrido, consolidado: Consolidado, periodo: number } | null = null;
   readonly categoriasReporte = CATEGORIAS_REPORTE;
+  readonly filtroExcluidos = new FormControl('', { nonNullable: true });
   readonly maxExcluidosEnPantalla = 100;
 
   readonly opcionesPermisos = [
@@ -234,18 +243,43 @@ export class ListadoAspirantesPregradoComponent implements OnDestroy {
     if (!periodo) return;
     const programa = Number(this.firstFormGroup.get('validatorProyecto')?.value) || null;
     const facultad = Number(this.firstFormGroup.get('validatorFacultad')?.value) || null;
-    this.filtroConsulta = { periodo, programa, facultad };
+    this.filtroConsulta = { periodo, programa, facultad, busqueda: '' };
+    this.busquedaControl.setValue('');
+    this.busquedaAplicada = '';
+    this.periodoConsultado = null; // la descarga queda en gris hasta que esta consulta termine bien
     this.pageIndex = 0;
     this.cancelarEdicion();
     this.loading = true;
     try {
       await this.cargarPagina();
       this.consultado = true;
+      this.periodoConsultado = periodo;
     } catch {
       // el aviso ya se mostró
     } finally {
       this.loading = false;
     }
+  }
+
+  /** Busca por SNP, documento o nombre dentro del periodo y los filtros de la última consulta (en el servidor). */
+  async buscar() {
+    if (!this.filtroConsulta || this.loading) return;
+    this.filtroConsulta = { ...this.filtroConsulta, busqueda: this.busquedaControl.value.trim() };
+    this.pageIndex = 0;
+    this.cancelarEdicion();
+    this.loading = true;
+    try {
+      await this.cargarPagina();
+    } catch {
+      // el aviso ya se mostró
+    } finally {
+      this.loading = false;
+    }
+  }
+
+  async limpiarBusqueda() {
+    this.busquedaControl.setValue('');
+    await this.buscar();
   }
 
   async cambiarPagina(event: PageEvent) {
@@ -268,6 +302,7 @@ export class ListadoAspirantesPregradoComponent implements OnDestroy {
       + '&limite=' + this.pageSize + '&desplazamiento=' + (this.pageIndex * this.pageSize);
     if (f.programa) url += '&programa=' + f.programa;
     if (f.facultad) url += '&facultad=' + f.facultad;
+    if (f.busqueda) url += '&busqueda=' + encodeURIComponent(f.busqueda);
     return url;
   }
 
@@ -288,6 +323,9 @@ export class ListadoAspirantesPregradoComponent implements OnDestroy {
           this.conFicha = Number(datos.ConFicha) || 0;
           this.sinFicha = Number(datos.SinFicha) || 0;
           this.sinDatosPersona = datos.SinDatosPersona === true;
+          this.busquedaAplicada = typeof datos.Busqueda === 'string' ? datos.Busqueda : '';
+          this.busquedaTruncada = datos.Truncado === true;
+          this.totalListado = this.busquedaAplicada ? (Number(datos.Coincidencias) || 0) : this.conFicha;
           const filas: any[] = Array.isArray(datos.Filas) ? datos.Filas : [];
           this.dataSource.data = filas.map((f: any) => this.aFila(f));
           resolve();
@@ -491,7 +529,9 @@ export class ListadoAspirantesPregradoComponent implements OnDestroy {
   }
 
   get puedeIniciarDescarga(): boolean {
-    return this.puedeDescargarSnp && this.periodoParaDescarga > 0 && !this.descargando && !this.loading;
+    // Solo después de consultar, y solo para el periodo que se consultó: si se cambia el periodo, vuelve a gris.
+    return this.puedeDescargarSnp && this.periodoConsultado !== null
+      && this.periodoParaDescarga === this.periodoConsultado && !this.descargando && !this.loading;
   }
 
   async descargarSnp() {
@@ -507,6 +547,7 @@ export class ListadoAspirantesPregradoComponent implements OnDestroy {
     this.descargando = true;
     this.cancelarDescargaSolicitado = false;
     this.resultadoDescarga = null;
+    this.filtroExcluidos.setValue('');
     this.progresoDescarga = { fase: 'descarga', hechas: 0, total: 0 };
     this.popupDescargaAbierto = true;
     try {
@@ -519,10 +560,7 @@ export class ListadoAspirantesPregradoComponent implements OnDestroy {
         },
       );
       this.resultadoDescarga = { recorrido, consolidado: consolidar(recorrido.filas), periodo };
-      // El archivo se baja solo si la descarga llegó hasta el final: uno parcial pasaría por completo.
-      if (recorrido.estado === 'completo' && this.resultadoDescarga.consolidado.lineas.length > 0) {
-        this.guardarArchivo(this.resultadoDescarga.consolidado, periodo);
-      }
+      // El archivo NO se baja solo: se muestra el reporte y la persona lo pide con su botón.
     } catch (e) {
       console.error(e);
       this.popUpManager.showErrorAlert(this.translate.instant('listado_pregrado.descarga_error'));
@@ -576,8 +614,14 @@ export class ListadoAspirantesPregradoComponent implements OnDestroy {
     URL.revokeObjectURL(url);
   }
 
-  /** Vuelve a bajar el archivo desde el reporte (por si el navegador lo bloqueó). */
-  descargarArchivoDeNuevo() {
+  /** Hay archivo para bajar solo si la descarga llegó hasta el final y trae al menos un SNP. */
+  get hayArchivo(): boolean {
+    const r = this.resultadoDescarga;
+    return !!r && r.recorrido.estado === 'completo' && r.consolidado.lineas.length > 0;
+  }
+
+  /** Baja el archivo para PRISMA (lo pide la persona desde el reporte). */
+  descargarArchivoPrisma() {
     const r = this.resultadoDescarga;
     if (r && r.recorrido.estado === 'completo' && r.consolidado.lineas.length > 0) this.guardarArchivo(r.consolidado, r.periodo);
   }
@@ -592,8 +636,23 @@ export class ListadoAspirantesPregradoComponent implements OnDestroy {
     return m === 'sin_avance' ? this.translate.instant('listado_pregrado.descarga_motivo_sin_avance') : (m || '');
   }
 
+  private get excluidosFiltrados(): Excluido[] {
+    const todos = this.resultadoDescarga?.consolidado.excluidos ?? [];
+    const f = this.filtroExcluidos.value.trim().toLowerCase();
+    if (!f) return todos;
+    const palabras = f.split(/\s+/);
+    return todos.filter(e => {
+      const texto = textoDeExcluido(e, this.motivoExcluido(e), this.etiquetaCategoriaDescarga(e.Categoria));
+      return palabras.every(p => texto.includes(p));
+    });
+  }
+
   get excluidosEnPantalla(): Excluido[] {
-    return (this.resultadoDescarga?.consolidado.excluidos ?? []).slice(0, this.maxExcluidosEnPantalla);
+    return this.excluidosFiltrados.slice(0, this.maxExcluidosEnPantalla);
+  }
+
+  get cantidadExcluidosFiltrados(): number {
+    return this.excluidosFiltrados.length;
   }
 
   etiquetaCategoriaDescarga(categoria: string): string {
@@ -601,9 +660,7 @@ export class ListadoAspirantesPregradoComponent implements OnDestroy {
   }
 
   motivoExcluido(e: Excluido): string {
-    return e.Categoria === 'conflicto' && e.DocumentosEnConflicto
-      ? this.translate.instant('listado_pregrado.motivo_conflicto', { documentos: e.DocumentosEnConflicto.join(' / ') })
-      : '';
+    return motivoDeExcluido(e, (clave, parametros) => this.translate.instant(clave, parametros));
   }
 
   descargarReporteExcluidos() {

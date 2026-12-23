@@ -23,6 +23,8 @@ export interface FilaDescarga {
   Nombre: string;
   Recibo: string;
   EstadoRecibo: string;
+  /** AAAA-MM-DD; solo en recibos pendientes o vencidos que el JBPM conoce. */
+  FechaLimite?: string;
 }
 
 export interface BloqueDescarga {
@@ -161,7 +163,7 @@ export type CategoriaDescarga =
 
 /** Orden en que se muestran los conteos del reporte (los incluidos van primero). */
 export const CATEGORIAS_REPORTE: CategoriaDescarga[] =
-  ['pendiente_pago', 'vencido', 'sin_recibo', 'recibo_no_encontrado', 'sin_verificar', 'conflicto'];
+  ['pendiente_pago', 'vencido', 'sin_recibo', 'recibo_no_encontrado', 'sin_verificar', 'conflicto', 'sin_snp'];
 
 const CATEGORIA_DE_ESTADO: Record<string, CategoriaDescarga> = {
   'Pendiente pago': 'pendiente_pago',
@@ -185,6 +187,7 @@ export interface Excluido {
   DocumentoExamen: string;
   EstadoRecibo: string;
   Recibo: string;
+  FechaLimite?: string;
   Nombre: string;
   Documento: string;
   ProgramaId: number;
@@ -221,7 +224,7 @@ export function consolidar(filas: FilaDescarga[]): Consolidado {
 
   const aExcluido = (f: FilaDescarga, categoria: CategoriaDescarga, extra: Partial<Excluido> = {}): Excluido => ({
     Categoria: categoria, Snp: normalizarSnp(f.Snp), DocumentoExamen: String(f.DocumentoExamen ?? ''),
-    EstadoRecibo: f.EstadoRecibo, Recibo: f.Recibo, Nombre: f.Nombre, Documento: f.Documento,
+    EstadoRecibo: f.EstadoRecibo, Recibo: f.Recibo, FechaLimite: f.FechaLimite, Nombre: f.Nombre, Documento: f.Documento,
     ProgramaId: f.ProgramaId, InscripcionId: f.InscripcionId, PersonaId: f.PersonaId, ...extra,
   });
 
@@ -256,6 +259,43 @@ export function consolidar(filas: FilaDescarga[]): Consolidado {
   }
 
   return { lineas, conteos, excluidos, inscripcionesRevisadas: filas.length, snpDistintos: grupos.size };
+}
+
+// ---------------------------------------------------------------------------------------------------------------
+// Motivo de cada excluido
+
+/** Traduce una clave con parámetros; el componente le pasa TranslateService.instant. */
+export type Traductor = (clave: string, parametros?: Record<string, unknown>) => string;
+
+/** Frase que explica por qué el SNP no entró al archivo (la misma en pantalla y en el CSV). */
+export function motivoDeExcluido(e: Excluido, t: Traductor): string {
+  const recibo = e.Recibo || '';
+  switch (e.Categoria) {
+    case 'pendiente_pago':
+      return e.FechaLimite
+        ? t('listado_pregrado.motivo.pendiente_pago_fecha', { recibo, fecha: e.FechaLimite })
+        : t('listado_pregrado.motivo.pendiente_pago', { recibo });
+    case 'vencido':
+      return e.FechaLimite
+        ? t('listado_pregrado.motivo.vencido_fecha', { recibo, fecha: e.FechaLimite })
+        : t('listado_pregrado.motivo.vencido', { recibo });
+    case 'sin_recibo':
+      return t('listado_pregrado.motivo.sin_recibo');
+    case 'recibo_no_encontrado':
+      return t('listado_pregrado.motivo.recibo_no_encontrado', { recibo });
+    case 'sin_verificar':
+      return t('listado_pregrado.motivo.sin_verificar', { recibo });
+    case 'conflicto':
+      return t('listado_pregrado.motivo.conflicto', { documentos: (e.DocumentosEnConflicto ?? []).join(' ' + t('listado_pregrado.motivo.y') + ' ') });
+    case 'sin_snp':
+      return t('listado_pregrado.motivo.sin_snp');
+  }
+  return '';
+}
+
+/** Texto en el que busca el filtro de la tabla de excluidos. */
+export function textoDeExcluido(e: Excluido, motivo: string, categoria: string): string {
+  return [e.Snp, e.DocumentoExamen, e.Nombre, e.Documento, e.Recibo, e.EstadoRecibo, categoria, motivo].join(' ').toLowerCase();
 }
 
 // ---------------------------------------------------------------------------------------------------------------

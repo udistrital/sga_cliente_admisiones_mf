@@ -342,8 +342,22 @@ fieldset.seccion {
   table.conteos td { padding: 4px 16px 4px 0; }
   table.conteos td.num { text-align: right; font-weight: bold; }
 
+  .campo-busqueda { width: min(420px, 100%); margin: 4px 0 8px; }
   .detalle-scroll { max-height: 280px; overflow: auto; border: 1px solid #ddd; }
   table.detalle { border-collapse: collapse; width: 100%; font-size: 0.85em; }
   table.detalle th, table.detalle td { padding: 4px 8px; text-align: left; border-bottom: 1px solid #eee; vertical-align: top; }
   table.detalle th { position: sticky; top: 0; background: #f4f4f4; }
 }
+
+.fila-busqueda {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px;
+  margin-bottom: 12px;
+
+  .campo-busqueda { width: min(460px, 100%); }
+  button { min-width: 110px; white-space: nowrap; }
+}
+
+.pista-descarga { font-size: 0.85em; opacity: 0.75; margin: 8px 0 0; }

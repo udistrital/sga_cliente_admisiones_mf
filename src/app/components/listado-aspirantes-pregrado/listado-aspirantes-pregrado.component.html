@@ -76,6 +76,9 @@
         <button mat-stroked-button class="boton-primary" type="button" (click)="descargarSnp()"
           [disabled]="!puedeIniciarDescarga">{{ 'listado_pregrado.descargar_snp_periodo' | translate }}</button>
       </div>
+      @if (!puedeIniciarDescarga && !descargando) {
+        <p class="pista-descarga">{{ 'listado_pregrado.descarga_consulte_primero' | translate }}</p>
+      }
     </fieldset>
   }
 
@@ -85,6 +88,23 @@
     @if (!consultado) {
       <p class="nota-filtro">{{ 'listado_pregrado.consultar_primero' | translate }}</p>
     } @else {
+      <div class="fila-busqueda">
+        <mat-form-field subscriptSizing="dynamic" class="campo-busqueda">
+          <mat-label>{{ 'listado_pregrado.buscar_etiqueta' | translate }}</mat-label>
+          <input matInput type="search" [formControl]="busquedaControl" (keydown.enter)="buscar()"
+            [placeholder]="'listado_pregrado.buscar_ayuda' | translate" autocomplete="off">
+        </mat-form-field>
+        <button mat-stroked-button class="boton-primary" type="button" (click)="buscar()" [disabled]="loading">{{ 'listado_pregrado.buscar' | translate }}</button>
+        @if (busquedaAplicada) {
+          <button mat-stroked-button type="button" (click)="limpiarBusqueda()" [disabled]="loading">{{ 'listado_pregrado.quitar_busqueda' | translate }}</button>
+        }
+      </div>
+      @if (busquedaAplicada) {
+        <p class="nota-filtro">{{ 'listado_pregrado.resultado_busqueda' | translate: { texto: busquedaAplicada, n: totalListado } }}</p>
+      }
+      @if (busquedaTruncada) {
+        <p class="aviso-listado">{{ 'listado_pregrado.busqueda_truncada' | translate }}</p>
+      }
       @if (sinDatosPersona) {
         <p class="aviso-listado">{{ 'listado_pregrado.sin_datos_persona' | translate }}</p>
       }
@@ -214,7 +234,7 @@
           <tr mat-header-row *matHeaderRowDef="colums"></tr>
           <tr mat-row *matRowDef="let row; columns: colums"></tr>
         </table>
-        <mat-paginator [length]="conFicha" [pageIndex]="pageIndex" [pageSize]="pageSize"
+        <mat-paginator [length]="totalListado" [pageIndex]="pageIndex" [pageSize]="pageSize"
           [pageSizeOptions]="[10, 25, 50, 100]" (page)="cambiarPagina($event)"
           [attr.aria-label]="'listado_pregrado.paginas_aria' | translate"></mat-paginator>
       </div>
@@ -267,13 +287,14 @@
             @for (c of categoriasReporte; track c) {
               <tr><td>{{ 'listado_pregrado.cat.' + c | translate }}</td><td class="num">{{ resultadoDescarga.consolidado.conteos[c] }}</td></tr>
             }
-            @if (resultadoDescarga.consolidado.conteos.sin_snp > 0) {
-              <tr><td>{{ 'listado_pregrado.cat.sin_snp' | translate }}</td><td class="num">{{ resultadoDescarga.consolidado.conteos.sin_snp }}</td></tr>
-            }
           </tbody>
         </table>
         @if (resultadoDescarga.consolidado.excluidos.length > 0) {
           <h3>{{ 'listado_pregrado.descarga_excluidos_titulo' | translate }}</h3>
+          <mat-form-field subscriptSizing="dynamic" class="campo-busqueda">
+            <mat-label>{{ 'listado_pregrado.filtrar_excluidos' | translate }}</mat-label>
+            <input matInput type="search" [formControl]="filtroExcluidos" autocomplete="off">
+          </mat-form-field>
           <div class="detalle-scroll">
             <table class="detalle">
               <thead>
@@ -294,22 +315,24 @@
                     <td>{{ e.Recibo }}</td>
                     <td>{{ motivoExcluido(e) }}</td>
                   </tr>
+                } @empty {
+                  <tr><td colspan="5">{{ 'listado_pregrado.filtrar_sin_resultados' | translate }}</td></tr>
                 }
               </tbody>
             </table>
           </div>
-          @if (resultadoDescarga.consolidado.excluidos.length > maxExcluidosEnPantalla) {
-            <p class="pista">{{ 'listado_pregrado.descarga_recortado' | translate: { n: maxExcluidosEnPantalla, total: resultadoDescarga.consolidado.excluidos.length } }}</p>
+          @if (cantidadExcluidosFiltrados > maxExcluidosEnPantalla) {
+            <p class="pista">{{ 'listado_pregrado.descarga_recortado' | translate: { n: maxExcluidosEnPantalla, total: cantidadExcluidosFiltrados } }}</p>
           }
         }
         <div class="acciones">
-          @if (resultadoDescarga.recorrido.estado === 'completo' && resultadoDescarga.consolidado.lineas.length > 0) {
-            <button mat-stroked-button type="button" (click)="descargarArchivoDeNuevo()">{{ 'listado_pregrado.descarga_archivo_de_nuevo' | translate }}</button>
+          @if (hayArchivo) {
+            <button mat-stroked-button class="boton-primary" type="button" (click)="descargarArchivoPrisma()">{{ 'listado_pregrado.btn_archivo_prisma' | translate: { n: resultadoDescarga.consolidado.lineas.length } }}</button>
           }
           @if (resultadoDescarga.consolidado.excluidos.length > 0) {
-            <button mat-stroked-button type="button" (click)="descargarReporteExcluidos()">{{ 'listado_pregrado.descarga_reporte_csv' | translate }}</button>
+            <button mat-stroked-button type="button" (click)="descargarReporteExcluidos()">{{ 'listado_pregrado.btn_excluidos_csv' | translate: { n: resultadoDescarga.consolidado.excluidos.length } }}</button>
           }
-          <button mat-stroked-button class="boton-general btn boton-primary" type="button" (click)="cerrarPopupDescarga()">{{ 'cargue_snp.cerrar' | translate }}</button>
+          <button mat-stroked-button type="button" (click)="cerrarPopupDescarga()">{{ 'listado_pregrado.btn_cerrar' | translate }}</button>
         </div>
       }
     </div>
