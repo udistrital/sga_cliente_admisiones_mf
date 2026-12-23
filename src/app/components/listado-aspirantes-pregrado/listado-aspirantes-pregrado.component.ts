@@ -1,4 +1,5 @@
-import { Component, HostListener, OnDestroy } from '@angular/core';
+import { Component, HostListener, OnDestroy, OnInit } from '@angular/core';
+import { debounceTime, distinctUntilChanged, Subscription } from 'rxjs';
 import { FormBuilder, FormControl, Validators } from '@angular/forms';
 import { MatTableDataSource } from '@angular/material/table';
 import { PageEvent } from '@angular/material/paginator';
@@ -38,7 +39,7 @@ const CLASE_ESTADO_RECIBO: Record<string, string> = {
     styleUrls: ['./listado-aspirantes-pregrado.component.scss'],
     standalone: false
 })
-export class ListadoAspirantesPregradoComponent implements OnDestroy {
+export class ListadoAspirantesPregradoComponent implements OnInit, OnDestroy {
 
   dataSource = new MatTableDataSource<any>([]);
 
@@ -85,8 +86,11 @@ export class ListadoAspirantesPregradoComponent implements OnDestroy {
   readonly busquedaControl = new FormControl('', { nonNullable: true });
   busquedaAplicada = '';
   busquedaTruncada = false;
-  /** Periodo de la última consulta que terminó bien: la descarga solo se habilita para ese periodo. */
-  periodoConsultado: number | null = null;
+  /** El listado en pantalla cargó sin error y no se está recargando: es lo que habilita la descarga. */
+  listadoOk = false;
+  readonly minCaracteresBusqueda = 4;
+  private readonly esperaBusquedaMs = 500;
+  private suscripciones = new Subscription();
   private filtroConsulta: { periodo: number, programa: number | null, facultad: number | null, busqueda: string } | null = null;
   private pedidoPagina = 0;
 
@@ -127,6 +131,7 @@ export class ListadoAspirantesPregradoComponent implements OnDestroy {
 
   async ngOnInit() {
     this.cargarPermisos();
+    this.suscribirConsultaAutomatica();
     this.loading = true;
     try {
       await this.cargarSelects();
@@ -137,7 +142,29 @@ export class ListadoAspirantesPregradoComponent implements OnDestroy {
     }
   }
 
+  /** Periodo, facultad y programa consultan solos al cambiar; el buscador, al dejar de escribir. */
+  private suscribirConsultaAutomatica() {
+    this.suscripciones.add(
+      this.firstFormGroup.valueChanges.pipe(
+        debounceTime(100), // facultad y programa cambian juntos al elegir facultad: una sola consulta
+        distinctUntilChanged((a, b) => JSON.stringify(a) === JSON.stringify(b)),
+      ).subscribe(() => { void this.generarBusqueda(); }),
+    );
+    this.suscripciones.add(
+      this.busquedaControl.valueChanges.pipe(
+        debounceTime(this.esperaBusquedaMs),
+        distinctUntilChanged((a, b) => a.trim() === b.trim()),
+      ).subscribe(texto => {
+        const t = texto.trim();
+        if (t.length === 0) { if (this.busquedaAplicada) void this.buscar(); } // campo vacío: vuelve al listado completo
+        else if (t.length >= this.minCaracteresBusqueda) void this.buscar();
+        // con 1 a 3 caracteres no se consulta
+      }),
+    );
+  }
+
   ngOnDestroy(): void {
+    this.suscripciones.unsubscribe();
     // Si se sale de la pantalla en pleno descargue, se termina el bloque en curso y no se pide más.
     this.cancelarDescargaSolicitado = true;
   }
@@ -238,61 +265,56 @@ export class ListadoAspirantesPregradoComponent implements OnDestroy {
   // ---------------------------------------------------------------------------------------------------------------
   // Consulta (paginada en el servidor)
 
+  /** Consulta el listado con el periodo y los filtros del formulario (conserva la búsqueda aplicada, si hay). */
   async generarBusqueda() {
     const periodo = Number(this.firstFormGroup.get('validatorPeriodo')?.value);
     if (!periodo) return;
     const programa = Number(this.firstFormGroup.get('validatorProyecto')?.value) || null;
     const facultad = Number(this.firstFormGroup.get('validatorFacultad')?.value) || null;
-    this.filtroConsulta = { periodo, programa, facultad, busqueda: '' };
-    this.busquedaControl.setValue('');
-    this.busquedaAplicada = '';
-    this.periodoConsultado = null; // la descarga queda en gris hasta que esta consulta termine bien
+    this.filtroConsulta = { periodo, programa, facultad, busqueda: this.busquedaAplicada };
     this.pageIndex = 0;
-    this.cancelarEdicion();
-    this.loading = true;
-    try {
-      await this.cargarPagina();
-      this.consultado = true;
-      this.periodoConsultado = periodo;
-    } catch {
-      // el aviso ya se mostró
-    } finally {
-      this.loading = false;
-    }
+    await this.consultar();
   }
 
-  /** Busca por SNP, documento o nombre dentro del periodo y los filtros de la última consulta (en el servidor). */
+  /** Busca por SNP, documento o nombre dentro del periodo y los filtros de la consulta (en el servidor). */
   async buscar() {
-    if (!this.filtroConsulta || this.loading) return;
+    if (!this.filtroConsulta) return;
     this.filtroConsulta = { ...this.filtroConsulta, busqueda: this.busquedaControl.value.trim() };
     this.pageIndex = 0;
-    this.cancelarEdicion();
-    this.loading = true;
-    try {
-      await this.cargarPagina();
-    } catch {
-      // el aviso ya se mostró
-    } finally {
-      this.loading = false;
-    }
+    await this.consultar();
   }
 
+  /** La X: limpia el campo y vuelve al listado completo de inmediato. */
   async limpiarBusqueda() {
-    this.busquedaControl.setValue('');
+    this.busquedaControl.setValue('', { emitEvent: false });
     await this.buscar();
   }
 
   async cambiarPagina(event: PageEvent) {
     this.pageIndex = event.pageIndex;
     this.pageSize = event.pageSize;
+    await this.consultar();
+  }
+
+  /**
+   * Pide la página con el filtro actual. Si mientras tanto salió otra consulta, esta se descarta y no toca la pantalla:
+   * siempre se ve la última. La descarga queda en gris mientras se recarga o si la consulta falla.
+   */
+  private async consultar() {
     this.cancelarEdicion();
+    this.listadoOk = false;
     this.loading = true;
+    const respuesta = this.cargarPagina();
+    const pedido = this.pedidoPagina;
     try {
-      await this.cargarPagina();
+      if (await respuesta) {
+        this.consultado = true;
+        this.listadoOk = true;
+      }
     } catch {
       // el aviso ya se mostró
     } finally {
-      this.loading = false;
+      if (pedido === this.pedidoPagina) this.loading = false;
     }
   }
 
@@ -307,13 +329,13 @@ export class ListadoAspirantesPregradoComponent implements OnDestroy {
   }
 
   /** Pide solo la página que se muestra: el MID resuelve personas y pagos de esas filas y devuelve los contadores. */
-  private cargarPagina(): Promise<void> {
-    if (!this.filtroConsulta) return Promise.resolve();
+  private cargarPagina(): Promise<boolean> {
+    if (!this.filtroConsulta) return Promise.resolve(false);
     const pedido = ++this.pedidoPagina;
     return new Promise((resolve, reject) => {
       this.sgaAdmisionService.get(this.urlListado()).subscribe({
         next: (res: any) => {
-          if (pedido !== this.pedidoPagina) { resolve(); return; } // llegó una página más nueva
+          if (pedido !== this.pedidoPagina) { resolve(false); return; } // llegó una página más nueva: se descarta
           const datos = res?.Success && res.Data && typeof res.Data === 'object' ? res.Data : null;
           if (!datos) {
             this.popUpManager.showErrorAlert(this.translate.instant('listado_pregrado.error_consulta'));
@@ -328,9 +350,10 @@ export class ListadoAspirantesPregradoComponent implements OnDestroy {
           this.totalListado = this.busquedaAplicada ? (Number(datos.Coincidencias) || 0) : this.conFicha;
           const filas: any[] = Array.isArray(datos.Filas) ? datos.Filas : [];
           this.dataSource.data = filas.map((f: any) => this.aFila(f));
-          resolve();
+          resolve(true);
         },
         error: (error: any) => {
+          if (pedido !== this.pedidoPagina) { resolve(false); return; } // un error viejo no pisa la pantalla
           console.error(error);
           this.popUpManager.showErrorAlert(this.translate.instant('listado_pregrado.error_consulta'));
           reject([]);
@@ -529,9 +552,8 @@ export class ListadoAspirantesPregradoComponent implements OnDestroy {
   }
 
   get puedeIniciarDescarga(): boolean {
-    // Solo después de consultar, y solo para el periodo que se consultó: si se cambia el periodo, vuelve a gris.
-    return this.puedeDescargarSnp && this.periodoConsultado !== null
-      && this.periodoParaDescarga === this.periodoConsultado && !this.descargando && !this.loading;
+    // Hay periodo y el listado cargó sin error; en gris mientras se recarga o si la consulta falla.
+    return this.puedeDescargarSnp && this.periodoParaDescarga > 0 && this.listadoOk && !this.descargando && !this.loading;
   }
 
   async descargarSnp() {

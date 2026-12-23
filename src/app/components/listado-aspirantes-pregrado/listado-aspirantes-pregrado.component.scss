@@ -357,7 +357,15 @@ fieldset.seccion {
   margin-bottom: 12px;
 
   .campo-busqueda { width: min(460px, 100%); }
-  button { min-width: 110px; white-space: nowrap; }
 }
 
 .pista-descarga { font-size: 0.85em; opacity: 0.75; margin: 8px 0 0; }
+
+// Un botón deshabilitado se ve en gris (el estilo propio del botón primario no debe taparlo), como en el cargue de SNP.
+.boton-primary:disabled,
+.boton-primary[disabled] {
+  background-color: #e0e0e0 !important;
+  border-color: #bdbdbd !important;
+  color: #757575 !important;
+  cursor: not-allowed;
+}

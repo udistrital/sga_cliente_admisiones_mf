@@ -62,8 +62,6 @@
 
     <div class="fila-acciones">
       <button mat-stroked-button type="button" (click)="limpiarFiltroPrograma()">{{ 'cargue_snp.quitar_filtro' | translate }}</button>
-      <button mat-stroked-button class="boton-primary" type="button" (click)="generarBusqueda()"
-        [disabled]="!firstFormGroup.get('validatorPeriodo')!.valid || loading">{{ 'listado_pregrado.consultar' | translate }}</button>
     </div>
   </fieldset>
 
@@ -91,13 +89,16 @@
       <div class="fila-busqueda">
         <mat-form-field subscriptSizing="dynamic" class="campo-busqueda">
           <mat-label>{{ 'listado_pregrado.buscar_etiqueta' | translate }}</mat-label>
-          <input matInput type="search" [formControl]="busquedaControl" (keydown.enter)="buscar()"
+          <input matInput type="text" [formControl]="busquedaControl"
             [placeholder]="'listado_pregrado.buscar_ayuda' | translate" autocomplete="off">
+          @if (busquedaControl.value) {
+            <button matSuffix mat-icon-button type="button" (click)="limpiarBusqueda()"
+              [attr.aria-label]="'listado_pregrado.quitar_busqueda' | translate">
+              <mat-icon>close</mat-icon>
+            </button>
+          }
+          <mat-hint>{{ 'listado_pregrado.buscar_minimo' | translate: { n: minCaracteresBusqueda } }}</mat-hint>
         </mat-form-field>
-        <button mat-stroked-button class="boton-primary" type="button" (click)="buscar()" [disabled]="loading">{{ 'listado_pregrado.buscar' | translate }}</button>
-        @if (busquedaAplicada) {
-          <button mat-stroked-button type="button" (click)="limpiarBusqueda()" [disabled]="loading">{{ 'listado_pregrado.quitar_busqueda' | translate }}</button>
-        }
       </div>
       @if (busquedaAplicada) {
         <p class="nota-filtro">{{ 'listado_pregrado.resultado_busqueda' | translate: { texto: busquedaAplicada, n: totalListado } }}</p>
