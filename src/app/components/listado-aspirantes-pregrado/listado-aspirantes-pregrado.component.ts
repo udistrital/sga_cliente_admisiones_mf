@@ -1,4 +1,4 @@
-import { Component } from '@angular/core';
+import { Component, HostListener, OnDestroy } from '@angular/core';
 import { FormBuilder, Validators } from '@angular/forms';
 import { MatTableDataSource } from '@angular/material/table';
 import { PageEvent } from '@angular/material/paginator';
@@ -11,6 +11,10 @@ import { ParametrosService } from 'src/app/services/parametros.service';
 import { InscripcionService } from 'src/app/services/inscripcion.service';
 import { ProyectoAcademicoService } from 'src/app/services/proyecto_academico.service';
 import { SgaAdmisionesMid } from 'src/app/services/sga_admisiones_mid.service';
+import {
+  BloqueDescarga, CATEGORIAS_REPORTE, Consolidado, consolidar, contenidoArchivo, ErrorBloque, Excluido, excluidosACsv,
+  LIMITE_BLOQUE, ProgresoDescarga, recorrerPeriodo, ResultadoRecorrido,
+} from './descarga-snp.util';
 
 /** Prefijos de SNP válidos (los mismos que acepta el cargue de la #386: AC bachillerato, VG validación). */
 const PREFIJOS_SNP = ['AC', 'VG'];
@@ -34,7 +38,7 @@ const CLASE_ESTADO_RECIBO: Record<string, string> = {
     styleUrls: ['./listado-aspirantes-pregrado.component.scss'],
     standalone: false
 })
-export class ListadoAspirantesPregradoComponent {
+export class ListadoAspirantesPregradoComponent implements OnDestroy {
 
   dataSource = new MatTableDataSource<any>([]);
 
@@ -84,6 +88,15 @@ export class ListadoAspirantesPregradoComponent {
 
   loading = false;
 
+  // Descarga del archivo de SNP de todo el periodo (issue #389)
+  descargando = false;
+  cancelarDescargaSolicitado = false;
+  popupDescargaAbierto = false;
+  progresoDescarga: ProgresoDescarga | null = null;
+  resultadoDescarga: { recorrido: ResultadoRecorrido, consolidado: Consolidado, periodo: number } | null = null;
+  readonly categoriasReporte = CATEGORIAS_REPORTE;
+  readonly maxExcluidosEnPantalla = 100;
+
   readonly opcionesPermisos = [
     'descargar_snp_listado_pregrado',
     'editar_snp_listado_pregrado',
@@ -112,6 +125,19 @@ export class ListadoAspirantesPregradoComponent {
       // cada consulta que falla ya mostró su aviso
     } finally {
       this.loading = false;
+    }
+  }
+
+  ngOnDestroy(): void {
+    // Si se sale de la pantalla en pleno descargue, se termina el bloque en curso y no se pide más.
+    this.cancelarDescargaSolicitado = true;
+  }
+
+  @HostListener('window:beforeunload', ['$event'])
+  avisarSalida(event: BeforeUnloadEvent) {
+    if (this.descargando) {
+      event.preventDefault();
+      event.returnValue = '';
     }
   }
 
@@ -455,5 +481,143 @@ export class ListadoAspirantesPregradoComponent {
         },
       });
     });
+  }
+
+  // ---------------------------------------------------------------------------------------------------------------
+  // Descarga del archivo de SNP (todo el periodo, toda la universidad, sin importar los filtros de la pantalla)
+
+  get periodoParaDescarga(): number {
+    return Number(this.firstFormGroup.get('validatorPeriodo')?.value) || 0;
+  }
+
+  get puedeIniciarDescarga(): boolean {
+    return this.puedeDescargarSnp && this.periodoParaDescarga > 0 && !this.descargando && !this.loading;
+  }
+
+  async descargarSnp() {
+    // Un segundo clic (o una llamada directa) mientras hay una descarga en curso no hace nada.
+    if (this.descargando) return;
+    if (!this.puedeDescargarSnp) {
+      this.popUpManager.showErrorAlert(this.translate.instant('listado_pregrado.sin_permiso_descargar'));
+      return;
+    }
+    const periodo = this.periodoParaDescarga;
+    if (!periodo) return;
+
+    this.descargando = true;
+    this.cancelarDescargaSolicitado = false;
+    this.resultadoDescarga = null;
+    this.progresoDescarga = { fase: 'descarga', hechas: 0, total: 0 };
+    this.popupDescargaAbierto = true;
+    try {
+      const recorrido = await recorrerPeriodo(
+        (desplazamiento, limite) => this.pedirBloqueDescarga(periodo, desplazamiento, limite),
+        {
+          cancelado: () => this.cancelarDescargaSolicitado,
+          alAvanzar: p => { this.progresoDescarga = p; },
+          limite: LIMITE_BLOQUE,
+        },
+      );
+      this.resultadoDescarga = { recorrido, consolidado: consolidar(recorrido.filas), periodo };
+      // El archivo se baja solo si la descarga llegó hasta el final: uno parcial pasaría por completo.
+      if (recorrido.estado === 'completo' && this.resultadoDescarga.consolidado.lineas.length > 0) {
+        this.guardarArchivo(this.resultadoDescarga.consolidado, periodo);
+      }
+    } catch (e) {
+      console.error(e);
+      this.popUpManager.showErrorAlert(this.translate.instant('listado_pregrado.descarga_error'));
+      this.popupDescargaAbierto = false;
+    } finally {
+      this.descargando = false;
+      this.cancelarDescargaSolicitado = false;
+    }
+  }
+
+  cancelarDescarga() {
+    if (this.descargando) this.cancelarDescargaSolicitado = true;
+  }
+
+  cerrarPopupDescarga() {
+    if (!this.descargando) {
+      this.popupDescargaAbierto = false;
+      this.resultadoDescarga = null;
+    }
+  }
+
+  private pedirBloqueDescarga(periodo: number, desplazamiento: number, limite: number): Promise<BloqueDescarga> {
+    const url = 'admision/descarga-snp-pregrado?periodo=' + periodo + '&desplazamiento=' + desplazamiento + '&limite=' + limite;
+    return new Promise((resolve, reject) => {
+      this.sgaAdmisionService.get(url).subscribe({
+        next: (res: any) => {
+          if (res?.Success && res.Data && typeof res.Data === 'object' && Array.isArray(res.Data.Filas)) {
+            resolve(res.Data as BloqueDescarga);
+          } else {
+            reject({ estado: 200, mensaje: res?.Message || this.translate.instant('listado_pregrado.descarga_respuesta_invalida') } as ErrorBloque);
+          }
+        },
+        error: (e: any) => {
+          const mensaje = typeof e?.error?.Message === 'string' ? e.error.Message : '';
+          reject({ estado: Number(e?.status ?? 0), mensaje } as ErrorBloque);
+        },
+      });
+    });
+  }
+
+  private guardarArchivo(consolidado: Consolidado, periodo: number) {
+    this.bajar(contenidoArchivo(consolidado.lineas), 'text/plain;charset=utf-8', 'snp-pregrado-periodo-' + periodo + '.txt');
+  }
+
+  private bajar(contenido: string, tipo: string, nombre: string) {
+    const url = URL.createObjectURL(new Blob([contenido], { type: tipo }));
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = nombre;
+    a.click();
+    URL.revokeObjectURL(url);
+  }
+
+  /** Vuelve a bajar el archivo desde el reporte (por si el navegador lo bloqueó). */
+  descargarArchivoDeNuevo() {
+    const r = this.resultadoDescarga;
+    if (r && r.recorrido.estado === 'completo' && r.consolidado.lineas.length > 0) this.guardarArchivo(r.consolidado, r.periodo);
+  }
+
+  get porcentajeDescarga(): number {
+    const p = this.progresoDescarga;
+    return p && p.total > 0 ? Math.min(100, Math.floor((p.hechas / p.total) * 100)) : 0;
+  }
+
+  get motivoDescarga(): string {
+    const m = this.resultadoDescarga?.recorrido.motivo;
+    return m === 'sin_avance' ? this.translate.instant('listado_pregrado.descarga_motivo_sin_avance') : (m || '');
+  }
+
+  get excluidosEnPantalla(): Excluido[] {
+    return (this.resultadoDescarga?.consolidado.excluidos ?? []).slice(0, this.maxExcluidosEnPantalla);
+  }
+
+  etiquetaCategoriaDescarga(categoria: string): string {
+    return this.translate.instant('listado_pregrado.cat.' + categoria);
+  }
+
+  motivoExcluido(e: Excluido): string {
+    return e.Categoria === 'conflicto' && e.DocumentosEnConflicto
+      ? this.translate.instant('listado_pregrado.motivo_conflicto', { documentos: e.DocumentosEnConflicto.join(' / ') })
+      : '';
+  }
+
+  descargarReporteExcluidos() {
+    const r = this.resultadoDescarga;
+    if (!r) return;
+    const encabezados = ['snp', 'documento_examen', 'categoria', 'estado_recibo', 'recibo', 'nombre', 'documento', 'programa', 'inscripcion', 'persona', 'motivo']
+      .map(c => this.translate.instant('listado_pregrado.csv.' + c));
+    const csv = excluidosACsv(
+      r.consolidado.excluidos,
+      c => this.etiquetaCategoriaDescarga(c),
+      id => this.nombreProyecto.get(id) ?? String(id),
+      e => this.motivoExcluido(e),
+      encabezados,
+    );
+    this.bajar(csv, 'text/csv;charset=utf-8', 'excluidos-snp-pregrado-periodo-' + r.periodo + '.csv');
   }
 }

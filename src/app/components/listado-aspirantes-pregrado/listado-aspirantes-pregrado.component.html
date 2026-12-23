@@ -67,6 +67,18 @@
     </div>
   </fieldset>
 
+  <!-- Descarga del archivo de SNP: todo el periodo y toda la universidad, no depende de los filtros -->
+  @if (puedeDescargarSnp) {
+    <fieldset class="seccion">
+      <legend>{{ 'listado_pregrado.descarga_titulo' | translate }}</legend>
+      <p class="nota-filtro">{{ 'listado_pregrado.descarga_nota' | translate }}</p>
+      <div class="fila-acciones">
+        <button mat-stroked-button class="boton-primary" type="button" (click)="descargarSnp()"
+          [disabled]="!puedeIniciarDescarga">{{ 'listado_pregrado.descargar_snp_periodo' | translate }}</button>
+      </div>
+    </fieldset>
+  }
+
   <!-- Listado -->
   <fieldset class="seccion">
     <legend>{{ 'listado_pregrado.listado' | translate }}</legend>
@@ -209,3 +221,97 @@
     }
   </fieldset>
 </div>
+
+@if (popupDescargaAbierto) {
+  <div class="cargue-fondo">
+    <div class="cargue-popup" role="dialog" aria-modal="true" aria-labelledby="descarga-titulo">
+      <h2 id="descarga-titulo">{{ 'listado_pregrado.descarga_popup_titulo' | translate }}</h2>
+
+      @if (descargando) {
+        <p>
+          @if (progresoDescarga?.fase === 'reintento') {
+            {{ 'listado_pregrado.descarga_reintento' | translate: { hechas: progresoDescarga?.hechas, total: progresoDescarga?.total } }}
+          } @else {
+            {{ 'listado_pregrado.descarga_avance' | translate: { hechas: progresoDescarga?.hechas, total: progresoDescarga?.total } }}
+          }
+        </p>
+        <div class="barra" role="progressbar" [attr.aria-valuenow]="porcentajeDescarga" aria-valuemin="0" aria-valuemax="100">
+          <div class="barra-relleno" [style.width.%]="porcentajeDescarga"></div>
+        </div>
+        <p class="porcentaje">{{ porcentajeDescarga }} %</p>
+        @if (cancelarDescargaSolicitado) {
+          <p class="aviso">{{ 'listado_pregrado.descarga_cancelando' | translate }}</p>
+        }
+        <p class="pista">{{ 'listado_pregrado.descarga_no_cierre' | translate }}</p>
+        <div class="acciones">
+          <button mat-stroked-button type="button" (click)="cancelarDescarga()" [disabled]="cancelarDescargaSolicitado">{{ 'listado_pregrado.descarga_cancelar' | translate }}</button>
+        </div>
+      } @else if (resultadoDescarga) {
+        <p class="estado-final" [class.estado-malo]="resultadoDescarga.recorrido.estado !== 'completo'">
+          @switch (resultadoDescarga.recorrido.estado) {
+            @case ('completo') { {{ 'listado_pregrado.descarga_fin_completo' | translate }} }
+            @case ('cancelado') { {{ 'listado_pregrado.descarga_fin_cancelado' | translate }} }
+            @default { {{ 'listado_pregrado.descarga_fin_detenido' | translate }} {{ motivoDescarga }} }
+          }
+        </p>
+        @if (resultadoDescarga.recorrido.estado !== 'completo') {
+          <p class="aviso">{{ 'listado_pregrado.descarga_sin_archivo' | translate }}</p>
+        }
+        <p>{{ 'listado_pregrado.descarga_resumen' | translate: { inscripciones: resultadoDescarga.consolidado.inscripcionesRevisadas, total: resultadoDescarga.recorrido.total, snp: resultadoDescarga.consolidado.snpDistintos } }}</p>
+        @if (resultadoDescarga.recorrido.reintentadas > 0) {
+          <p class="pista">{{ 'listado_pregrado.descarga_reintentadas' | translate: { n: resultadoDescarga.recorrido.reintentadas } }}</p>
+        }
+        <table class="conteos">
+          <tbody>
+            <tr><td>{{ 'listado_pregrado.cat.incluidos' | translate }}</td><td class="num">{{ resultadoDescarga.consolidado.conteos.incluidos }}</td></tr>
+            @for (c of categoriasReporte; track c) {
+              <tr><td>{{ 'listado_pregrado.cat.' + c | translate }}</td><td class="num">{{ resultadoDescarga.consolidado.conteos[c] }}</td></tr>
+            }
+            @if (resultadoDescarga.consolidado.conteos.sin_snp > 0) {
+              <tr><td>{{ 'listado_pregrado.cat.sin_snp' | translate }}</td><td class="num">{{ resultadoDescarga.consolidado.conteos.sin_snp }}</td></tr>
+            }
+          </tbody>
+        </table>
+        @if (resultadoDescarga.consolidado.excluidos.length > 0) {
+          <h3>{{ 'listado_pregrado.descarga_excluidos_titulo' | translate }}</h3>
+          <div class="detalle-scroll">
+            <table class="detalle">
+              <thead>
+                <tr>
+                  <th>{{ 'listado_pregrado.csv.snp' | translate }}</th>
+                  <th>{{ 'listado_pregrado.csv.nombre' | translate }}</th>
+                  <th>{{ 'listado_pregrado.csv.categoria' | translate }}</th>
+                  <th>{{ 'listado_pregrado.csv.recibo' | translate }}</th>
+                  <th>{{ 'listado_pregrado.csv.motivo' | translate }}</th>
+                </tr>
+              </thead>
+              <tbody>
+                @for (e of excluidosEnPantalla; track $index) {
+                  <tr>
+                    <td>{{ e.Snp }}</td>
+                    <td>{{ e.Nombre }}</td>
+                    <td>{{ 'listado_pregrado.cat.' + e.Categoria | translate }}</td>
+                    <td>{{ e.Recibo }}</td>
+                    <td>{{ motivoExcluido(e) }}</td>
+                  </tr>
+                }
+              </tbody>
+            </table>
+          </div>
+          @if (resultadoDescarga.consolidado.excluidos.length > maxExcluidosEnPantalla) {
+            <p class="pista">{{ 'listado_pregrado.descarga_recortado' | translate: { n: maxExcluidosEnPantalla, total: resultadoDescarga.consolidado.excluidos.length } }}</p>
+          }
+        }
+        <div class="acciones">
+          @if (resultadoDescarga.recorrido.estado === 'completo' && resultadoDescarga.consolidado.lineas.length > 0) {
+            <button mat-stroked-button type="button" (click)="descargarArchivoDeNuevo()">{{ 'listado_pregrado.descarga_archivo_de_nuevo' | translate }}</button>
+          }
+          @if (resultadoDescarga.consolidado.excluidos.length > 0) {
+            <button mat-stroked-button type="button" (click)="descargarReporteExcluidos()">{{ 'listado_pregrado.descarga_reporte_csv' | translate }}</button>
+          }
+          <button mat-stroked-button class="boton-general btn boton-primary" type="button" (click)="cerrarPopupDescarga()">{{ 'cargue_snp.cerrar' | translate }}</button>
+        </div>
+      }
+    </div>
+  </div>
+}
