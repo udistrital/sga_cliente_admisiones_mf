@@ -29,7 +29,7 @@ const MIN_CARACTERES_BUSQUEDA = 4;
 const MAX_PERSONAS_POR_DOCUMENTO = 5;
 const CATEGORIAS = [
   'guardadas', 'ya_cargadas', 'no_encontradas', 'pendientes_separacion', 'prefijo_desconocido', 'con_observaciones',
-  'conflicto', 'programa_sin_configuracion', 'documento_ambiguo', 'sin_ficha_icfes', 'fila_invalida', 'error_escritura',
+  'conflicto', 'programa_sin_configuracion', 'documento_ambiguo', 'sin_ficha_icfes', 'poblacion_especial', 'fila_invalida', 'error_escritura',
 ];
 
 @Component({
