@@ -2855,6 +2855,7 @@
             "programa_sin_configuracion": "Program without ICFES criterion configured",
             "documento_ambiguo": "Ambiguous document",
             "sin_ficha_icfes": "No ICFES record",
+            "poblacion_especial": "Special population (no English score)",
             "fila_invalida": "Invalid row",
             "error_escritura": "Error while saving"
         },

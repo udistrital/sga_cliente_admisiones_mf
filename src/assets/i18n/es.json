@@ -2962,6 +2962,7 @@
       "programa_sin_configuracion": "Programa sin criterio ICFES configurado",
       "documento_ambiguo": "Documento ambiguo",
       "sin_ficha_icfes": "Sin ficha ICFES",
+      "poblacion_especial": "Población especial (sin puntaje de inglés)",
       "fila_invalida": "Fila inválida",
       "error_escritura": "Error al registrar"
     },
