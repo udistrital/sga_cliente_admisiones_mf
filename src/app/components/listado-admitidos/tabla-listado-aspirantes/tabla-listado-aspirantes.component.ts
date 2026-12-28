@@ -41,27 +41,23 @@ export class TablaListadoAspirantesComponent {
   }
 
   async consultarDatos() {
-    const conIcfes: { aspirante: any, detalle: any, pregrado: any }[] = [];
+    // entran todos; quien no tiene evaluación del ICFES sale con esa columna vacía
+    const filas: { aspirante: any, detalle: any, pregrado: any }[] = [];
     for (const aspirante of this.aspirantes) {
       const detallesEvaluacion: any = await this.consultarDetalleEvaluacion(aspirante.Id);
-      // una inscripción sin evaluaciones puede llegar como null o sin lista
-      if (!Array.isArray(detallesEvaluacion)) {
-        continue;
-      }
-      // Vienen de mayor a menor Id: la primera del ICFES es la vigente. Sin evaluaciones el CRUD devuelve [{}]
-      const detalle = detallesEvaluacion.find((item: any) => item.RequisitoProgramaAcademicoId?.RequisitoId?.CodigoAbreviacion === "ICFES");
-      if (!detalle) {
-        continue;
-      }
+      // Vienen de mayor a menor Id: la primera del ICFES es la vigente. Sin evaluaciones llega [{}] o null
+      const detalle = Array.isArray(detallesEvaluacion)
+        ? detallesEvaluacion.find((item: any) => item.RequisitoProgramaAcademicoId?.RequisitoId?.CodigoAbreviacion === "ICFES")
+        : undefined;
       const pregrado: any = await this.consultarInscripcionPregrado(aspirante.Id);
-      conIcfes.push({ aspirante, detalle, pregrado });
+      filas.push({ aspirante, detalle, pregrado });
     }
 
-    const personas = await this.consultarPersonas(conIcfes.map(fila => Number(fila.aspirante.PersonaId)));
-    const data = conIcfes.map(({ aspirante, detalle, pregrado }, i) => {
+    const personas = await this.consultarPersonas(filas.map(fila => Number(fila.aspirante.PersonaId)));
+    const data = filas.map(({ aspirante, detalle, pregrado }, i) => {
       const persona = Number(aspirante.PersonaId);
       const tercero = personas.terceros.get(persona);
-      const calificacion = JSON.parse(detalle.DetalleCalificacion);
+      const calificacion = detalle ? JSON.parse(detalle.DetalleCalificacion) : {};
       const sinTercero = !tercero && !personas.fallo;
       let nombre = [tercero?.PrimerNombre, tercero?.SegundoNombre].filter(Boolean).join(' ');
       const apellido = [tercero?.PrimerApellido, tercero?.SegundoApellido].filter(Boolean).join(' ');
@@ -76,7 +72,7 @@ export class TablaListadoAspirantesComponent {
         documento: (personas.documentos.get(persona) ?? []).join(' / '),
         sinTercero,
         snp: pregrado?.[0]?.CodigoIcfes,
-        icfes: calificacion.global ?? calificacion.GLOBAL,
+        icfes: calificacion.global ?? calificacion.GLOBAL ?? '',
         ponderado: aspirante.NotaFinal,
         inscripcion: aspirante.TipoInscripcionId.Nombre,
         estado: aspirante.EstadoInscripcionId.Nombre
