@@ -543,12 +543,14 @@ export class EvaluacionAspirantesComponent implements OnInit {
   loadCriterios() {
     if (!this.puedeConsultar) return;
     const revision = this.revisionFiltros;
+    // solo los activos: un criterio desactivado no se evalúa
     this.evaluacionService
       .get(
-        "requisito_programa_academico?query=ProgramaAcademicoId:" +
+        "requisito_programa_academico?query=Activo:true,ProgramaAcademicoId:" +
           this.proyectos_selected +
           ",PeriodoId:" +
-          this.periodo.Id
+          this.periodo.Id +
+          "&limit=0"
       )
       .subscribe(
         (response: any) => {
