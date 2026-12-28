@@ -155,6 +155,12 @@
                       {{ "admision.aviso_no_edicion" | translate }}</span
                       >
                     </div>
+                    @if (faltanPorcentajes) {
+                      <div class="alert warning margin-y" role="alert">
+                        <mat-icon class="icon">warning</mat-icon>
+                        <span>{{ "admision.faltan_porcentajes" | translate }}</span>
+                      </div>
+                    }
                     <label
                       >{{ "admision.total_aspirantes" | translate }}:
                       <b>{{ cantidad_aspirantes }}</b></label
@@ -240,7 +246,7 @@
                                             title="{{ 'admision.tooltip_guardar' | translate }}"
                                             class="boton-primary"
                                             type="button"
-                                            [disabled]="!puedeEvaluar || guardandoEvaluacion || calculandoEvaluacion"
+                                            [disabled]="!puedeEvaluar || guardandoEvaluacion || calculandoEvaluacion || faltanPorcentajes"
                                             (click)="onEditConfirm(rowIndex, row)"
                                             >
                                             <mat-icon [fontIcon]="'save'"></mat-icon>

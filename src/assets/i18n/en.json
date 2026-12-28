@@ -1495,6 +1495,7 @@
         "seguro_continuar_registrar": "Are you sure you want to register this family information?"
     },
     "admision": {
+    "faltan_porcentajes": "The sub-criteria percentages are not configured in Admission criteria. The evaluation cannot be saved until they are.",
         "error_proyecto": "Please, select a project",
         "erro_valor_minimo": "The minimum value is 0",
         "proyecto": "Select the academic project",

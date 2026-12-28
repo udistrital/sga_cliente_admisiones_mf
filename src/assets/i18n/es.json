@@ -1529,6 +1529,7 @@
     "seguro_continuar_registrar": "¿Está seguro de registrar esta información familiar?"
   },
   "admision": {
+    "faltan_porcentajes": "Falta configurar los porcentajes de los subcriterios en Criterios de admisión. No se puede guardar la evaluación hasta que estén configurados.",
     "error_proyecto": "Por favor, seleccione un proyecto",
     "proyecto": "Seleccione el proyecto curricular",
     "erro_valor_minimo": "El valor mínimo es 0",

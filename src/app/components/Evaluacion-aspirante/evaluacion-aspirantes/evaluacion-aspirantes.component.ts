@@ -105,6 +105,8 @@ export class EvaluacionAspirantesComponent implements OnInit {
 
   notas: boolean;
   save: boolean;
+  /** El criterio abierto tiene subcriterios sin porcentajes: no hay dónde escribir la nota y no se deja guardar. */
+  faltanPorcentajes = false;
   asistencia!: boolean;
   info_persona!: boolean;
   loading!: boolean;
@@ -682,7 +684,7 @@ export class EvaluacionAspirantesComponent implements OnInit {
   }
 
   onEditConfirm(rowIndex: number, row: any): void {
-    if (!this.puedeEvaluar || this.guardandoEvaluacion) return;
+    if (!this.puedeEvaluar || this.guardandoEvaluacion || this.faltanPorcentajes) return;
     const rowFormGroup = this.rows.at(rowIndex) as FormGroup;
     if (rowFormGroup.invalid) {
       const mensajeAlerta = `Por favor, complete los campos requeridos en la fila ${
@@ -1020,6 +1022,7 @@ export class EvaluacionAspirantesComponent implements OnInit {
 
   loadColumn(IdCriterio: any) {
     const nameColumns = [];
+    this.faltanPorcentajes = false;
     return new Promise((resolve, reject) => {
       this.evaluacionService
         .get("requisito?query=RequisitoPadreId:" + IdCriterio + "&limit=0")
@@ -1077,7 +1080,7 @@ export class EvaluacionAspirantesComponent implements OnInit {
 
                   for (const key in porcentaje.areas) {
                     if (porcentaje.areas[key]["Porcentaje"] === 0) {
-                      break;
+                      continue;
                     }
                     for (const key2 in porcentaje.areas[key]) {
                       for (let i = 0; i < response.length; i++) {
@@ -1100,6 +1103,10 @@ export class EvaluacionAspirantesComponent implements OnInit {
                         }
                       }
                     }
+                  }
+                  if (!Object.values(data).some((columna: any) => columna.criterioId)) {
+                    this.faltanPorcentajes = true;
+                    this.popUpManager.showAlert(this.translate.instant("GLOBAL.info"), this.translate.instant("admision.faltan_porcentajes"));
                   }
                 } else {
                   this.columnsTable.push("Puntuacion");
