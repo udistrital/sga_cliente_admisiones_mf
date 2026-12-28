@@ -380,6 +380,7 @@ export class ListadoAspirantesPregradoComponent implements OnInit, OnDestroy {
       estado_inscripcion: f.Estado,
       estado_recibo: f.EstadoRecibo,
       recibo: f.Recibo,
+      motivo_recibo: f.MotivoRecibo,
       snp: f.Snp,
       estado_edicion: false,
     };
