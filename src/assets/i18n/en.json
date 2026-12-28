@@ -1,4 +1,7 @@
 {
+  "evaluacion-admitidos": {
+    "sin_datos_tercero": "No data in third parties"
+  },
     "CODIFICACION": {
         "TITLE": "Codification",
         "VARIABLES_START": "Start Variables",

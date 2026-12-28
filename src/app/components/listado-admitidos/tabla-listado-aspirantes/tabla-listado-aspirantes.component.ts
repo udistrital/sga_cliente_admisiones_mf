@@ -2,10 +2,14 @@ import { Component, Input, ViewChild } from '@angular/core';
 import { MatPaginator } from '@angular/material/paginator';
 import { MatTableDataSource } from '@angular/material/table';
 import { TranslateService } from '@ngx-translate/core';
+import { firstValueFrom } from 'rxjs';
 import { PopUpManager } from 'src/app/managers/popUpManager';
 import { EvaluacionInscripcionService } from 'src/app/services/evaluacion_inscripcion.service';
 import { InscripcionService } from 'src/app/services/inscripcion.service';
 import { TercerosService } from 'src/app/services/terceros.service';
+
+// límite de ids por consulta, para no exceder el largo de la URL
+const PERSONAS_POR_CONSULTA = 100;
 
 @Component({
     selector: 'app-tabla-listado-aspirantes',
@@ -37,53 +41,79 @@ export class TablaListadoAspirantesComponent {
   }
 
   async consultarDatos() {
-    const data: any[] = [];
-    let index = 0;
+    const conIcfes: { aspirante: any, detalle: any, pregrado: any }[] = [];
     for (const aspirante of this.aspirantes) {
-      const persona: any = await this.consultarTercero(aspirante.PersonaId)
       const detallesEvaluacion: any = await this.consultarDetalleEvaluacion(aspirante.Id);
-      const detalleIcfes = detallesEvaluacion.filter((item: any) => item.RequisitoProgramaAcademicoId.RequisitoId.CodigoAbreviacion === "ICFES")
-
       if (detallesEvaluacion === "No existe data") {
         continue;
       }
-      
-      const pregrado: any = await this.consultarInscripcionPregrado(aspirante.Id)
-
-      if (detalleIcfes.length > 0) {
-        let jsonObjectDataIcfes = JSON.parse(detalleIcfes[0].DetalleCalificacion);
-        const item = {
-          n: index + 1,
-          credencial: "No disponible",
-          nombre: `${persona.PrimerNombre} ${persona.SegundoNombre}`,
-          apellido: `${persona.PrimerApellido} ${persona.SegundoApellido}`,
-          documento: persona.NumeroIdentificacion,
-          snp: pregrado[0].CodigoIcfes,
-          icfes: jsonObjectDataIcfes.global ? jsonObjectDataIcfes.global : jsonObjectDataIcfes.GLOBAL,
-          ponderado: aspirante.NotaFinal,
-          inscripcion: aspirante.TipoInscripcionId.Nombre,
-          estado: aspirante.EstadoInscripcionId.Nombre
-        }
-        data.push(item);
+      // Vienen de mayor a menor Id: la primera del ICFES es la vigente. Sin evaluaciones el CRUD devuelve [{}]
+      const detalle = detallesEvaluacion.find((item: any) => item.RequisitoProgramaAcademicoId?.RequisitoId?.CodigoAbreviacion === "ICFES");
+      if (!detalle) {
+        continue;
       }
-      index ++;
+      const pregrado: any = await this.consultarInscripcionPregrado(aspirante.Id);
+      conIcfes.push({ aspirante, detalle, pregrado });
     }
+
+    const personas = await this.consultarPersonas(conIcfes.map(fila => Number(fila.aspirante.PersonaId)));
+    const data = conIcfes.map(({ aspirante, detalle, pregrado }, i) => {
+      const persona = Number(aspirante.PersonaId);
+      const tercero = personas.terceros.get(persona);
+      const calificacion = JSON.parse(detalle.DetalleCalificacion);
+      const sinTercero = !tercero && !personas.fallo;
+      let nombre = [tercero?.PrimerNombre, tercero?.SegundoNombre].filter(Boolean).join(' ');
+      const apellido = [tercero?.PrimerApellido, tercero?.SegundoApellido].filter(Boolean).join(' ');
+      if (!nombre && !apellido) {
+        nombre = tercero?.NombreCompleto ?? '';
+      }
+      return {
+        n: i + 1,
+        credencial: "No disponible",
+        nombre: sinTercero ? this.translate.instant('evaluacion-admitidos.sin_datos_tercero') : nombre,
+        apellido,
+        documento: (personas.documentos.get(persona) ?? []).join(' / '),
+        sinTercero,
+        snp: pregrado[0]?.CodigoIcfes,
+        icfes: calificacion.global ?? calificacion.GLOBAL,
+        ponderado: aspirante.NotaFinal,
+        inscripcion: aspirante.TipoInscripcionId.Nombre,
+        estado: aspirante.EstadoInscripcionId.Nombre
+      };
+    });
     this.datasourceInscritos = new MatTableDataSource(data);
     this.datasourceInscritos.paginator = this.paginator1;
   }
-  
-  consultarTercero(personaId: any) {
-    return new Promise((resolve, reject) => {
-      this.terceroService.get('personas/' + personaId).subscribe((res: any) => {
-        resolve(res);
-      },
-        (error: any) => {
-          this.loading = false;
-          console.error(error);
-          this.popUpManager.showErrorAlert(this.translate.instant('admision.tercero_error'));
-          reject(false);
-        });
-    });
+
+  /** Nombres y documentos en bloque: dos consultas por cada grupo de personas, no una por fila. */
+  private async consultarPersonas(ids: number[]) {
+    const terceros = new Map<number, any>();
+    const documentos = new Map<number, string[]>();
+    const personas = [...new Set(ids.filter(id => !!id))];
+    let fallo = false;
+    try {
+      for (let desde = 0; desde < personas.length; desde += PERSONAS_POR_CONSULTA) {
+        const grupo = personas.slice(desde, desde + PERSONAS_POR_CONSULTA).join('|');
+        const [listaTerceros, listaDocumentos] = await Promise.all([
+          firstValueFrom(this.terceroService.get('tercero?limit=0&query=Activo:true,Id__in:' + grupo)),
+          firstValueFrom(this.terceroService.get('datos_identificacion?limit=0&query=Activo:true,TerceroId.Id__in:' + grupo)),
+        ]) as [any[], any[]];
+        // sin resultados el CRUD devuelve [{}]
+        for (const t of listaTerceros) {
+          if (t.Id) terceros.set(Number(t.Id), t);
+        }
+        for (const d of listaDocumentos) {
+          if (!d.Id) continue;
+          const persona = Number(d.TerceroId?.Id ?? d.TerceroId);
+          documentos.set(persona, [...(documentos.get(persona) ?? []), String(d.Numero)]);
+        }
+      }
+    } catch (error) {
+      fallo = true; // la lista se muestra sin nombres
+      console.error(error);
+      this.popUpManager.showErrorAlert(this.translate.instant('admision.tercero_error'));
+    }
+    return { terceros, documentos, fallo };
   }
 
   consultarDetalleEvaluacion(inscripcionId: any) {

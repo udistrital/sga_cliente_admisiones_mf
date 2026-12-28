@@ -3017,6 +3017,7 @@
     "error_descarga": "Error al descargar el archivo"
   },
   "evaluacion-admitidos": {
+    "sin_datos_tercero": "Sin datos en terceros",
     "titulo": "Listado admitidos",
     "listado_inscritos": "Listado de inscritos",
     "listado_inscritos_cupos_especiales": "Listado de inscritos  cupos especiales",
