@@ -3017,6 +3017,7 @@
     "error_descarga": "Error al descargar el archivo"
   },
   "evaluacion-admitidos": {
+    "sin_admitidos": "No hay admitidos para este programa y periodo",
     "sin_datos_tercero": "Sin datos en terceros",
     "titulo": "Listado admitidos",
     "listado_inscritos": "Listado de inscritos",
