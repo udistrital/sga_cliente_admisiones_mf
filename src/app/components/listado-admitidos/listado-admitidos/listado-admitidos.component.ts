@@ -352,15 +352,19 @@ export class ListadoAdmitidosComponent {
   }
 
   descargarListadoOficializados(estadoFormacion: number) {
-    this.sgaMidAdmisiones.get(`admision/Listadoadmitidos/${this.periodo}/${estadoFormacion}/${this.selectedcurricular}`).subscribe((res: any) => {
-      if (res.status === 200 && res.success === true) {
-        const base64String = res.data.Pdf;
-        this.downloadPdf(base64String);
-
-      } else {
-        console.error("Error en la consulta de listado oficializados")
+    // el MID responde Status, Success y Data, con mayúscula
+    this.sgaMidAdmisiones.get(`admision/Listadoadmitidos/${this.periodo}/${estadoFormacion}/${this.selectedcurricular}`).subscribe({
+      next: (res: any) => {
+        if (res?.Status === 200 && res?.Success === true && res.Data?.Pdf) {
+          this.downloadPdf(res.Data.Pdf);
+        } else {
+          this.popUpManager.showErrorAlert(this.translate.instant('admision.error_cargar'));
+        }
+      },
+      error: (error: any) => {
+        console.error(error);
+        this.popUpManager.showErrorAlert(this.translate.instant('admision.error_cargar'));
       }
-
     });
   }
 
