@@ -44,7 +44,8 @@ export class TablaListadoAspirantesComponent {
     const conIcfes: { aspirante: any, detalle: any, pregrado: any }[] = [];
     for (const aspirante of this.aspirantes) {
       const detallesEvaluacion: any = await this.consultarDetalleEvaluacion(aspirante.Id);
-      if (detallesEvaluacion === "No existe data") {
+      // una inscripción sin evaluaciones puede llegar como null o sin lista
+      if (!Array.isArray(detallesEvaluacion)) {
         continue;
       }
       // Vienen de mayor a menor Id: la primera del ICFES es la vigente. Sin evaluaciones el CRUD devuelve [{}]
@@ -74,7 +75,7 @@ export class TablaListadoAspirantesComponent {
         apellido,
         documento: (personas.documentos.get(persona) ?? []).join(' / '),
         sinTercero,
-        snp: pregrado[0]?.CodigoIcfes,
+        snp: pregrado?.[0]?.CodigoIcfes,
         icfes: calificacion.global ?? calificacion.GLOBAL,
         ponderado: aspirante.NotaFinal,
         inscripcion: aspirante.TipoInscripcionId.Nombre,
