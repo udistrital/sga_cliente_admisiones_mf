@@ -88,7 +88,7 @@ export class TablaListadoAspirantesComponent {
 
   consultarDetalleEvaluacion(inscripcionId: any) {
     return new Promise((resolve, reject) => {
-      this.EvalaucionInscripcionServices.get(`detalle_evaluacion?query=InscripcionId:${inscripcionId},Activo:true&sortby=Id&order=asc&limit=0`).subscribe((res: any) => {
+      this.EvalaucionInscripcionServices.get(`detalle_evaluacion?query=InscripcionId:${inscripcionId},Activo:true&sortby=Id&order=desc&limit=0`).subscribe((res: any) => {
         resolve(res);
       },
         (error: any) => {
