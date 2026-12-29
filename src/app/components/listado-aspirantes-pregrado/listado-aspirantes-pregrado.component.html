@@ -154,6 +154,9 @@
                 [attr.title]="row.recibo ? ('listado_pregrado.recibo' | translate) + ' ' + row.recibo : null">
                 {{ row.estado_recibo }}
               </div>
+              @if (row.motivo_recibo) {
+                <small>{{ 'listado_pregrado.motivo.varios_recibos' | translate: { recibo: row.recibo } }}</small>
+              }
             </td>
           </ng-container>
 

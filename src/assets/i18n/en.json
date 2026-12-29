@@ -2697,6 +2697,7 @@
         "sin_recibo": "No receipt associated with the application",
         "recibo_no_encontrado": "The JBPM does not know receipt {{recibo}}",
         "sin_verificar": "Payment of receipt {{recibo}} could not be verified (the JBPM did not answer properly); try again",
+        "varios_recibos": "The JBPM returned several receipts with that number and different statuses (receipt {{recibo}})",
         "conflicto": "The same SNP appears with the documents {{documentos}}",
         "sin_snp": "The record has no SNP",
         "y": "and"
