@@ -1765,7 +1765,18 @@
         "asignado_estados": "The statuses are being assigned to the applicants",
         "procesando_inscritos": "Processing applicants: ",
         "no_aspirantes_inscritos": "There are no registered applicants with state 'inscribed'",
-        "cupos_asignados": "Quotas assigned"
+        "cupos_asignados": "Quotas assigned",
+        "error_cupos_opcionados": "Please enter a valid value for the optioned places",
+        "opcionados_sugeridos": "Suggested: {{cantidad}} (half of the total)",
+        "maximo_especiales_titulo": "Maximum special quotas",
+        "maximo_especiales_aviso": "These are maximum values included in the total number of places. The final distribution is defined when enrollment closes.",
+        "maximo_especiales_total": "Maximum total",
+        "comunidades_indigenas": "Indigenous communities",
+        "comunidades_negras": "Black communities",
+        "desplazados_victimas": "Displaced victims of the armed conflict",
+        "mejor_bachiller": "Best high school graduate",
+        "ley_1084": "Beneficiaries of Law 1084",
+        "reincorporacion": "Reincorporation program"
     },
     "calendario": {
         "seguro_continuar_inhabilitar_calendario": "¿Are you sure to disable this calendar?",

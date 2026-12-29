@@ -6,17 +6,58 @@
           <mat-label class="form-label">{{ 'GLOBAL.cupos_asignados' | translate }}</mat-label>
           <input matInput type="number" min="0" max="999" name="CuposAsignados"
             [(ngModel)]="formModel.CuposAsignados"
+            (ngModelChange)="cambiarCuposAsignados()"
             [readonly]="!puedeGuardar || loading"
             #CuposAsignados="ngModel"
             required
             [placeholder]="'GLOBAL.placeholder_cupos_asignados' | translate">
         </mat-form-field>
-        @if (CuposAsignados.invalid && CuposAsignados.touched) {
+        @if ((CuposAsignados.invalid && CuposAsignados.touched) || errors.CuposAsignados) {
           <small class="text-danger">
             {{ 'cupos.error_cupos_asignados' | translate }}
           </small>
         }
       </div>
+      @if (!show_posgrado) {
+        <div class="col-12 col-md-6 center-content">
+          <mat-form-field class="form-item quotas-input" subscriptSizing="dynamic">
+            <mat-label class="form-label">{{ 'GLOBAL.cupos_opcionados' | translate }}</mat-label>
+            <input matInput type="number" min="0" max="999" name="CuposOpcionados"
+              [(ngModel)]="formModel.CuposOpcionados"
+              (ngModelChange)="cambiarCuposOpcionados()"
+              [readonly]="!puedeGuardar || loading"
+              #CuposOpcionados="ngModel"
+              required
+              [placeholder]="'GLOBAL.placeholder_cupos_opcionados' | translate">
+            @if (totalCupos > 0) {
+              <mat-hint>{{ 'cupos.opcionados_sugeridos' | translate: { cantidad: opcionadosSugeridos } }}</mat-hint>
+            }
+          </mat-form-field>
+          @if ((CuposOpcionados.invalid && CuposOpcionados.touched) || errors.CuposOpcionados) {
+            <small class="text-danger">
+              {{ 'cupos.error_cupos_opcionados' | translate }}
+            </small>
+          }
+        </div>
+        @if (totalCupos > 0) {
+          <section class="col-12 mt-20" aria-labelledby="titulo-maximos-especiales">
+            <h4 id="titulo-maximos-especiales" class="titulo-maximos">{{ 'cupos.maximo_especiales_titulo' | translate }}</h4>
+            <p>{{ 'cupos.maximo_especiales_aviso' | translate }}</p>
+            <dl class="maximos-especiales">
+              @for (categoria of maximosEspeciales; track categoria.clave) {
+                <div class="maximo-categoria">
+                  <dt>{{ categoria.etiqueta | translate }}</dt>
+                  <dd>{{ categoria.maximo }}</dd>
+                </div>
+              }
+              <div class="maximo-categoria maximo-total">
+                <dt>{{ 'cupos.maximo_especiales_total' | translate }}</dt>
+                <dd>{{ totalMaximoEspeciales }}</dd>
+              </div>
+            </dl>
+          </section>
+        }
+      }
       <div class="col-12 actions-row">
         @if (puedeGuardar) {
         <button mat-flat-button color="accent" type="submit" [disabled]="cuposForm.invalid || loading">

@@ -1823,7 +1823,18 @@
     "asignado_estados": "Se estan asignando los estados a los aspirantes",
     "procesando_inscritos": "Procesando aspirantes inscritos: ",
     "no_aspirantes_inscritos": "No hay aspirantes con estado inscrito",
-    "cupos_asignados": "Cupos asignados"
+    "cupos_asignados": "Cupos asignados",
+    "error_cupos_opcionados": "Por favor digite un valor válido para los cupos opcionados",
+    "opcionados_sugeridos": "Sugerido: {{cantidad}} (la mitad del total)",
+    "maximo_especiales_titulo": "Máximo de cupos especiales",
+    "maximo_especiales_aviso": "Son valores máximos incluidos en el total de cupos. La distribución final se define al cerrar las inscripciones.",
+    "maximo_especiales_total": "Total máximo",
+    "comunidades_indigenas": "Comunidades indígenas",
+    "comunidades_negras": "Comunidades negras",
+    "desplazados_victimas": "Desplazados víctimas del conflicto armado",
+    "mejor_bachiller": "Mejor bachiller",
+    "ley_1084": "Beneficiarios de la Ley 1084",
+    "reincorporacion": "Programa de reincorporación"
   },
   "calendario": {
     "seguro_continuar_inhabilitar_calendario": "¿Está seguro de inhabilitar este calendario?",

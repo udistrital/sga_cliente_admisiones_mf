@@ -14,6 +14,16 @@ import { SgaAdmisionesMid } from 'src/app/services/sga_admisiones_mid.service';
 import { catchError, EMPTY, finalize, firstValueFrom, switchMap, tap } from 'rxjs';
 import { EvaluacionInscripcionService } from 'src/app/services/evaluacion_inscripcion.service';
 
+const CUPOS_POR_BLOQUE = 40;
+
+const CATEGORIAS_ESPECIALES = [
+  { clave: 'ComunidadesIndiginas', etiqueta: 'cupos.comunidades_indigenas', cantidad: 2, porBloque: true },
+  { clave: 'ComunidadesNegras', etiqueta: 'cupos.comunidades_negras', cantidad: 2, porBloque: true },
+  { clave: 'DesplazadosVictimasConflicto', etiqueta: 'cupos.desplazados_victimas', cantidad: 1, porBloque: true },
+  { clave: 'MejorBachiller', etiqueta: 'cupos.mejor_bachiller', cantidad: 1, porBloque: true },
+  { clave: 'Ley1084', etiqueta: 'cupos.ley_1084', cantidad: 1, porBloque: false },
+  { clave: 'ProgramaReincorporacion', etiqueta: 'cupos.reincorporacion', cantidad: 1, porBloque: false },
+];
 
 @Component({
     selector: "crud-asignacion-cupo",
@@ -108,7 +118,45 @@ export class CrudAsignacionCupoComponent implements AfterViewInit {
     CuposOpcionados: null,
   };
   errors: any = {};
+  opcionadosDefinidos: boolean = false;
 
+  get totalCupos(): number {
+    const total = Number(this.formModel.CuposAsignados);
+    return this.esCantidadValida(total) ? total : 0;
+  }
+
+  get opcionadosSugeridos(): number {
+    return Math.round(this.totalCupos / 2);
+  }
+
+  get maximosEspeciales(): { clave: string; etiqueta: string; maximo: number }[] {
+    const total = this.show_posgrado ? 0 : this.totalCupos;
+    const bloques = Math.ceil(total / CUPOS_POR_BLOQUE);
+    return CATEGORIAS_ESPECIALES.map(({ clave, etiqueta, cantidad, porBloque }) => ({
+      clave,
+      etiqueta,
+      maximo: total === 0 ? 0 : cantidad * (porBloque ? bloques : 1),
+    }));
+  }
+
+  get totalMaximoEspeciales(): number {
+    return this.maximosEspeciales.reduce((suma, categoria) => suma + categoria.maximo, 0);
+  }
+
+  cambiarCuposAsignados(): void {
+    this.errors = {};
+    if (this.show_posgrado || this.opcionadosDefinidos) return;
+    this.formModel.CuposOpcionados = this.totalCupos > 0 ? this.opcionadosSugeridos : null;
+  }
+
+  cambiarCuposOpcionados(): void {
+    this.errors = {};
+    this.opcionadosDefinidos = true;
+  }
+
+  private esCantidadValida(cantidad: number): boolean {
+    return Number.isInteger(cantidad) && cantidad >= 0 && cantidad <= 999;
+  }
 
   @Input() info_periodo: any;
   @Input() info_proyectos: any;
@@ -158,6 +206,7 @@ export class CrudAsignacionCupoComponent implements AfterViewInit {
         this.cuposAdmitidos = 0;
         this.cuposOpcionados = 0;
         this.cuposDisponibles = 0;
+        this.opcionadosDefinidos = data.length > 0;
         if (data.length === 0) {
           this.dataSource.data = [];
           this.formModel.CuposAsignados = null;
@@ -192,12 +241,12 @@ export class CrudAsignacionCupoComponent implements AfterViewInit {
     const cuposAsignados = Number(this.formModel.CuposAsignados);
     const cuposOpcionados = Number(this.formModel.CuposOpcionados || 0);
 
-    if (Number.isNaN(cuposAsignados) || cuposAsignados < 0 || cuposAsignados > 999) {
-      this.errors.CuposAsignados = this.translate.instant('cupos.cargar_cantidad_cupos');
+    if (!this.esCantidadValida(cuposAsignados)) {
+      this.errors.CuposAsignados = this.translate.instant('cupos.error_cupos_asignados');
       return;
     }
-    if (!this.show_posgrado && (Number.isNaN(cuposOpcionados) || cuposOpcionados < 0 || cuposOpcionados > 999)) {
-      this.errors.CuposOpcionados = this.translate.instant('cupos.cargar_cantidad_cupos');
+    if (!this.show_posgrado && !this.esCantidadValida(cuposOpcionados)) {
+      this.errors.CuposOpcionados = this.translate.instant('cupos.error_cupos_opcionados');
       return;
     }
 
@@ -207,23 +256,9 @@ export class CrudAsignacionCupoComponent implements AfterViewInit {
     this.show_calculos_cupos = true;
     this.show_listado = true;
 
-    const cuposEspeciales = this.show_posgrado
-      ? {
-        ComunidadesNegras: '0',
-        DesplazadosVictimasConflicto: '0',
-        ComunidadesIndiginas: '0',
-        MejorBachiller: '0',
-        Ley1084: '0',
-        ProgramaReincorporacion: '0',
-      }
-      : {
-        ComunidadesNegras: String(Math.trunc((this.cuposAdmitidos / 40) * 2)),
-        DesplazadosVictimasConflicto: String(Math.trunc((this.cuposAdmitidos / 40) * 1)),
-        ComunidadesIndiginas: String(Math.trunc((this.cuposAdmitidos / 40) * 2)),
-        MejorBachiller: String(Math.trunc((this.cuposAdmitidos / 40) * 1)),
-        Ley1084: '1',
-        ProgramaReincorporacion: '1',
-      };
+    const cuposEspeciales = Object.fromEntries(
+      this.maximosEspeciales.map(({ clave, maximo }) => [clave, String(maximo)]),
+    );
 
     const payload = {
       CuposAsignados: this.cuposAdmitidos,
@@ -443,6 +478,8 @@ export class CrudAsignacionCupoComponent implements AfterViewInit {
   ngOnChanges(changes: SimpleChanges) {
     if (changes['info_proyectos'] || changes['info_periodo']) {
       this.soportesPendientes = {};
+      this.errors = {};
+      this.opcionadosDefinidos = false;
       this.dataSource.data = [];
       this.formModel.CuposAsignados = null;
       this.formModel.CuposOpcionados = null;

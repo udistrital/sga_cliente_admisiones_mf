@@ -224,18 +224,19 @@ export class AsignacionCuposComponent implements OnInit, OnChanges {
     const revision = this.revisionFiltros;
     this.show_cupos = false;
     switch (event) {
-      case 'info_cupos':
-        await this.validarNvel();
+      case 'info_cupos': {
+        const nivelValido = await this.validarNvel();
         if (revision !== this.revisionFiltros) { return; }
-        this.show_cupos = true;
+        this.show_cupos = nivelValido;
         break;
+      }
       default:
         this.show_cupos = false;
         break;
     }
   }
 
-  async validarNvel(): Promise<void> {
+  async validarNvel(): Promise<boolean> {
     this.esPosgrado = false;
     try {
       const response: any = await firstValueFrom(this.projectService.get('nivel_formacion?query=Id:' + Number(this.selectednivel)));
@@ -243,8 +244,10 @@ export class AsignacionCuposComponent implements OnInit, OnChanges {
       if (this.nivelSelect[0].Nombre === 'Posgrado') {
         this.esPosgrado = true;
       }
+      return true;
     } catch (error) {
       this.popUpManager.showErrorToast(this.translate.instant('ERROR.general'));
+      return false;
     }
   }
 

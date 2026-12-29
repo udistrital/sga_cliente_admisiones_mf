@@ -82,3 +82,47 @@
     width: 50%;
   }
 }
+
+.titulo-maximos {
+  margin: 0 0 8px;
+  padding-left: 12px;
+  border-left: 4px solid #03678f;
+  color: #03678f;
+}
+
+.maximos-especiales {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 200px), 1fr));
+  gap: 12px;
+  margin: 0;
+}
+
+.maximo-categoria {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+  padding: 12px 16px;
+  border-radius: 8px;
+  background-color: #f0f6f9;
+
+  dt {
+    font-weight: 400;
+  }
+
+  dd {
+    margin: 0;
+    font-size: 18px;
+    font-weight: 600;
+    color: #02547c;
+  }
+}
+
+.maximo-total {
+  background-color: #03678f;
+  color: white;
+
+  dd {
+    color: white;
+  }
+}
