@@ -3050,6 +3050,8 @@
     "descargar_listado": "Descargar listado",
     "sugerir_usuarios": "Sugerir usuarios",
     "solicitud_correos_institucionales": "Enviar Solicitud de correos institucionales",
+    "solicitud_correos_exito": "La solicitud de correos institucionales se envió correctamente.",
+    "solicitud_correos_error": "No se pudo enviar la solicitud de correos institucionales. Inténtelo de nuevo.",
     "liberar_cupos": "Liberar cupos",
     "correo_sugerido": "Correo sugerido",
     "correo_asignado": "Correo asignado"
