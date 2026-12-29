@@ -1,5 +1,5 @@
 import { Component, ViewChild, inject } from '@angular/core';
-import { finalize } from 'rxjs';
+import { finalize, defaultIfEmpty } from 'rxjs';
 import { AccesoConfiguracionAdmisionService, PERMISOS_CONFIGURACION } from 'src/app/services/acceso-configuracion-admision.service';
 import { MatTableDataSource } from '@angular/material/table'; // Import the MatTableDataSource class
 import { InscripcionService } from 'src/app/services/inscripcion.service';
@@ -488,8 +488,21 @@ export class ListadoOficializadosComponent {
    
     this.solicitandoCorreos = true;
     this.solicitudesServices.post('solicitud', data)
-      .pipe(finalize(() => { this.solicitandoCorreos = false; }))
-      .subscribe({ error: error => { console.error('Error al solicitar correos institucionales', error); } });
+      // Sin respuesta útil (200 que no es JSON) el manejador de errores completa sin emitir: también es un fallo.
+      .pipe(defaultIfEmpty(null), finalize(() => { this.solicitandoCorreos = false; }))
+      .subscribe({
+        next: (respuesta: any) => {
+          if (respuesta?.Id || respuesta?.Data?.Id) {
+            this.popUpManager.showSuccessAlert(this.translate.instant('listado-oficializados.solicitud_correos_exito'));
+          } else {
+            this.popUpManager.showErrorAlert(this.translate.instant('listado-oficializados.solicitud_correos_error'));
+          }
+        },
+        error: error => {
+          console.error('Error al solicitar correos institucionales', error);
+          this.popUpManager.showErrorAlert(this.translate.instant('listado-oficializados.solicitud_correos_error'));
+        },
+      });
   }
 
 

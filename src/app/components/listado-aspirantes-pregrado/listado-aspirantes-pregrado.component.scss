@@ -192,29 +192,28 @@ mat-table {
   border-radius: 0.25rem;
   margin-bottom: 0.3rem;
 }
-.status-indicator.active {
+.status-indicator {
   color: white;
+  text-align: center;
+  white-space: nowrap;
+}
+.status-indicator.pago {
   background-color: var(--success-accent);
 }
-.status-indicator.inactive {
-  color: white;
+.status-indicator.pendiente {
+  color: #3a2c00;
+  background-color: #f2c94c;
+}
+.status-indicator.vencido {
   background-color: var(--danger-base);
 }
-
-.contenedor-resumen .titulo-resumen {
-  background-color: var(--primary);
-  text-align: center;
-  padding: 15px;
-  color: white;
+.status-indicator.neutro {
+  background-color: #6b7a86;
 }
-
-.contenedor-resumen ul {
-  list-style: none;
-  display: grid;
-  grid-template-columns: repeat(6, 1fr);
-  gap: 10px;
-  margin: 10px;
-  text-align: center;
+.status-indicator.sin-verificar {
+  color: #3a2c00;
+  background-color: #fff3cd;
+  border: 1px dashed #b38600;
 }
 
 @media(width > 580px) {
@@ -229,20 +228,144 @@ mat-table {
   }
 }
 
-@media(width < 950px) {
-  .contenedor-resumen ul {
-    grid-template-columns: repeat(4, 1fr);
+.pagina-listado {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+}
+
+fieldset.seccion {
+  border: 1px solid #c5d3dc;
+  border-radius: 8px;
+  margin: 0;
+  padding: 8px 20px 20px;
+  min-width: 0;
+
+  legend {
+    background: #03678f;
+    color: #fff;
+    border-radius: 4px;
+    padding: 2px 14px;
+    font-size: 0.95em;
   }
 }
 
-@media(width < 750px) {
-  .contenedor-resumen ul {
-    grid-template-columns: repeat(3, 1fr);
+.cifras {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 16px;
+}
+
+.cifra {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  border: 1px solid #333;
+  border-radius: 6px;
+  padding: 6px 16px;
+  white-space: nowrap;
+
+  .cifra-valor {
+    min-width: 3ch;
+    text-align: right;
+    font-weight: bold;
   }
 }
 
-@media(width < 550px) {
-  .contenedor-resumen ul {
-    grid-template-columns: repeat(1, 1fr);
+.nota-filtro {
+  font-size: 0.9em;
+  opacity: 0.8;
+  margin: 12px 0 0;
+}
+
+.aviso-listado {
+  background: #fff3cd;
+  border: 1px solid #b38600;
+  border-radius: 4px;
+  padding: 8px 12px;
+  margin: 0 0 12px;
+}
+
+.fila-acciones {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px;
+  margin-top: 16px;
+
+  button {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: auto;
+    min-width: 150px;
+    white-space: nowrap;
   }
+}
+
+.campo-edicion {
+  width: 100%;
+  min-width: 130px;
+  padding: 4px 6px;
+}
+
+.cargue-fondo {
+  position: fixed;
+  inset: 0;
+  background: rgba(0, 0, 0, 0.45);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  z-index: 1000;
+
+  .cargue-popup {
+    background: #fff;
+    color: #222;
+    border-radius: 8px;
+    padding: 24px;
+    width: min(900px, 94vw);
+    max-height: 90vh;
+    overflow-y: auto;
+  }
+
+  .barra { height: 14px; background: #e0e0e0; border-radius: 7px; overflow: hidden; }
+  .barra-relleno { height: 100%; background: #03678F; transition: width 0.3s; }
+  .porcentaje { text-align: center; font-weight: bold; }
+  .aviso { color: #8a5a00; }
+  .estado-final { font-weight: bold; }
+  .estado-malo { color: #a12020; }
+  .pista { font-size: 0.85em; opacity: 0.75; }
+  .acciones { display: flex; justify-content: flex-end; flex-wrap: wrap; gap: 12px; margin-top: 16px; }
+
+  table.conteos { border-collapse: collapse; margin: 8px 0 16px; }
+  table.conteos td { padding: 4px 16px 4px 0; }
+  table.conteos td.num { text-align: right; font-weight: bold; }
+
+  .campo-busqueda { width: min(420px, 100%); margin: 4px 0 8px; }
+  .detalle-scroll { max-height: 280px; overflow: auto; border: 1px solid #ddd; }
+  table.detalle { border-collapse: collapse; width: 100%; font-size: 0.85em; }
+  table.detalle th, table.detalle td { padding: 4px 8px; text-align: left; border-bottom: 1px solid #eee; vertical-align: top; }
+  table.detalle th { position: sticky; top: 0; background: #f4f4f4; }
+}
+
+.fila-busqueda {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px;
+  margin-bottom: 12px;
+
+  .campo-busqueda { width: min(460px, 100%); }
+}
+
+.pista-descarga { font-size: 0.85em; opacity: 0.75; margin: 8px 0 0; }
+
+// Un botón deshabilitado se ve en gris (el estilo propio del botón primario no debe taparlo), como en el cargue de SNP.
+.boton-primary:disabled,
+.boton-primary[disabled] {
+  background-color: #e0e0e0 !important;
+  border-color: #bdbdbd !important;
+  color: #757575 !important;
+  cursor: not-allowed;
 }

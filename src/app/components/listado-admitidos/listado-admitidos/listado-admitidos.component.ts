@@ -318,8 +318,9 @@ export class ListadoAdmitidosComponent {
     if (revision !== this.revisionFiltros) { return; }
     const response: any = await this.recuperarInscripciones(programa, periodo);
     if (revision !== this.revisionFiltros) { return; }
-    if (Array.isArray(response) && response[0]?.Id) {
-      for (const element of response) {
+    if (Array.isArray(response)) {
+      // sin inscripciones el CRUD devuelve [{}]
+      for (const element of response.filter((e: any) => e.Id)) {
         if (element.EstadoInscripcionId.Id == 2 || element.EstadoInscripcionId.Id == 3) {
           admitidos.push(element);
         } else if (element.EstadoInscripcionId.Id == 4) {
@@ -328,9 +329,11 @@ export class ListadoAdmitidosComponent {
       }
       this.aspirantesAdmitidos = admitidos;
       this.aspirantesNoAdmitidos = noAdmitidos;
+    }
+    if (admitidos.length > 0 || noAdmitidos.length > 0) {
       this.viewAspirantesTables = true;
     } else {
-      this.popUpManager.showAlert(this.translate.instant('admision.titulo_no_aspirantes'), this.translate.instant('admision.error_no_aspirantes'));
+      this.avisarSinAdmitidos();
     }
   }
 
@@ -352,16 +355,26 @@ export class ListadoAdmitidosComponent {
   }
 
   descargarListadoOficializados(estadoFormacion: number) {
-    this.sgaMidAdmisiones.get(`admision/Listadoadmitidos/${this.periodo}/${estadoFormacion}/${this.selectedcurricular}`).subscribe((res: any) => {
-      if (res.status === 200 && res.success === true) {
-        const base64String = res.data.Pdf;
-        this.downloadPdf(base64String);
-
-      } else {
-        console.error("Error en la consulta de listado oficializados")
+    // el MID responde Status, Success y Data, con mayúscula
+    this.sgaMidAdmisiones.get(`admision/Listadoadmitidos/${this.periodo}/${estadoFormacion}/${this.selectedcurricular}`).subscribe({
+      next: (res: any) => {
+        if (res?.Status === 200 && res?.Success === true && res.Data?.Pdf) {
+          this.downloadPdf(res.Data.Pdf);
+        } else if (res?.Status === 200 && res?.Success === true) {
+          this.avisarSinAdmitidos(); // lista vacía: no hay nada que descargar
+        } else {
+          this.popUpManager.showErrorAlert(this.translate.instant('admision.error_cargar'));
+        }
+      },
+      error: (error: any) => {
+        console.error(error);
+        this.popUpManager.showErrorAlert(this.translate.instant('admision.error_cargar'));
       }
-
     });
+  }
+
+  private avisarSinAdmitidos() {
+    this.popUpManager.showAlert(this.translate.instant('GLOBAL.info'), this.translate.instant('evaluacion-admitidos.sin_admitidos'));
   }
 
   downloadPdf(resBase64String: string) {

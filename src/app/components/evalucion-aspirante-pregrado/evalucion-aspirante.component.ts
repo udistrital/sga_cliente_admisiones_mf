@@ -489,9 +489,10 @@ export class EvalucionAspirantePregradoComponent {
       .pipe(finalize(() => { this.descargando = false; }))
       .subscribe((response: any) => {
         if (!this.puedeDescargar) return;
-        if (response.data) {
+        // el MID responde Data, con mayúscula
+        if (response?.Data?.Excel) {
           this.loading = true;
-          const base64Excel = response.data.Excel;
+          const base64Excel = response.Data.Excel;
           const binaryString = atob(base64Excel);
 
           // Paso 2: Crear un array de bytes
