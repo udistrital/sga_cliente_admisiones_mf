@@ -1222,6 +1222,11 @@ export class EvaluacionAspirantesComponent implements OnInit {
     });
   }
 
+  /** Criterios con tarjeta para calificar a mano; el ICFES se carga del archivo del SNP. */
+  get tarjetas(): any[] {
+    return this.puedeEvaluar ? (this.criterio_selected || []).filter(c => c.Nombre != 'ICFES') : [];
+  }
+
   ajustarTitulo(titulo: string) {
     if (titulo === titulo.toUpperCase()) {
       return titulo;

@@ -69,3 +69,15 @@
 .evaluado {
   background-color: var(--color0) /* Color de fondo para aspirantes evaluados */
 }
+
+.aviso-faltantes {
+  background-color: #fff3cd;
+  border: 1px solid #ffeeba;
+  border-radius: 4px;
+  color: #856404;
+  padding: 12px 16px;
+  overflow-wrap: anywhere;
+
+  h4, p { margin: 0 0 8px; }
+  ul { margin: 0; padding-left: 20px; }
+}
