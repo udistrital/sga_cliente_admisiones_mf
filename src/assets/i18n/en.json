@@ -2700,9 +2700,8 @@
         "vencido": "Receipt {{recibo}} expired",
         "vencido_fecha": "Receipt {{recibo}} expired on {{fecha}}",
         "sin_recibo": "No receipt associated with the application",
-        "recibo_no_encontrado": "The JBPM does not know receipt {{recibo}}",
-        "sin_verificar": "Payment of receipt {{recibo}} could not be verified (the JBPM did not answer properly); try again",
-        "varios_recibos": "The JBPM returned several receipts with that number and different statuses (receipt {{recibo}})",
+        "recibo_no_encontrado": "The receipt service did not find receipt {{recibo}}",
+        "sin_verificar": "Payment of receipt {{recibo}} could not be verified (the receipt service gave no answer); try again and, if it persists, sign in again",
         "conflicto": "The same SNP appears with the documents {{documentos}}",
         "sin_snp": "The record has no SNP",
         "y": "and"
