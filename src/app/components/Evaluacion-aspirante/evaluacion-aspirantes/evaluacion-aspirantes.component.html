@@ -79,6 +79,18 @@
                   </button>
                 }
               </div>
+              @if (resumenCalculo && resumenCalculo.faltantes.length) {
+                <div>
+                  <h4>{{ "resumenCalculo.titulo" | translate }}</h4>
+                  <p>{{ "resumenCalculo.aviso" | translate: { calculados: resumenCalculo.calculados, faltantes: resumenCalculo.faltantes.length } }}</p>
+                  <ul>
+                    @for (faltante of resumenCalculo.faltantes; track $index) {
+                      <li><strong>{{ faltante.nombre }}</strong>: {{ "resumenCalculo.motivo." + faltante.motivo | translate }}
+                        {{ faltante.criterios }}</li>
+                    }
+                  </ul>
+                </div>
+              }
               <div>
                 @if (mostrarBoton) {
                   <button

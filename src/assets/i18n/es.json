@@ -3128,8 +3128,21 @@
       "global_ilegible": "El puntaje global guardado no es válido",
       "no_estaba_en_la_vista_previa": "No estaba en la vista previa",
       "cambio_desde_la_vista_previa": "Cambió su estado o su puntaje",
-      "no_se_pudo_leer_la_evaluacion": "No se pudo leer su evaluación",
+      "no_se_pudo_comprobar": "No se pudo comprobar si quedó guardado; vuelva a ver la vista previa",
+      "cambio_el_tipo_de_cupo": "Se guardó, pero cambió su tipo de cupo; avise a soporte",
       "no_se_pudo_guardar": "No se pudo guardar; revise su estado"
+    }
+  },
+  "resumenCalculo": {
+    "titulo": "Aspirantes sin nota final",
+    "aviso": "Calculados: {{calculados}}. Sin calcular: {{faltantes}}.",
+    "motivo": {
+      "sin_inscripcion": "no tiene inscripción activa",
+      "sin_evaluacion": "no tiene ninguna evaluación",
+      "faltan_criterios": "le falta evaluar:",
+      "no_se_pudo_guardar": "no se pudo guardar; vuelva a calcular",
+      "no_se_pudo_comprobar": "se envió, pero no se pudo comprobar; vuelva a calcular",
+      "cambio_el_tipo_de_cupo": "se guardó, pero cambió su tipo de cupo; avise a soporte"
     }
   }
 }

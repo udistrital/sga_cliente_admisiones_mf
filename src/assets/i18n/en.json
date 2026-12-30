@@ -2972,8 +2972,21 @@
       "global_ilegible": "The stored global score is not valid",
       "no_estaba_en_la_vista_previa": "Was not in the preview",
       "cambio_desde_la_vista_previa": "Their status or score changed",
-      "no_se_pudo_leer_la_evaluacion": "Their evaluation could not be read",
+      "no_se_pudo_comprobar": "Could not check it was saved; preview again",
+      "cambio_el_tipo_de_cupo": "Saved, but their quota type changed; contact support",
       "no_se_pudo_guardar": "Could not be saved; check their status"
+    }
+  },
+  "resumenCalculo": {
+    "titulo": "Applicants without final score",
+    "aviso": "Calculated: {{calculados}}. Not calculated: {{faltantes}}.",
+    "motivo": {
+      "sin_inscripcion": "has no active enrolment",
+      "sin_evaluacion": "has no evaluation",
+      "faltan_criterios": "is missing:",
+      "no_se_pudo_guardar": "could not be saved; calculate again",
+      "no_se_pudo_comprobar": "sent but could not be checked; calculate again",
+      "cambio_el_tipo_de_cupo": "saved, but their quota type changed; contact support"
     }
   }
 }

@@ -34,6 +34,8 @@ import { RespFormat } from "src/app/models/respuesta/response-format";
 
 import { SeleccionPrograma } from 'src/app/models/proyecto_academico/filtros-programa.models';
 
+import { ResumenCalculo, resumirCalculo } from './resumen-calculo.util';
+
 @Component({
     selector: "evaluacion-aspirantes",
     templateUrl: "./evaluacion-aspirantes.component.html",
@@ -124,6 +126,7 @@ export class EvaluacionAspirantesComponent implements OnInit {
   selectprograma: boolean = true;
   selectcriterio: boolean = true;
   btnCalculo: boolean = true;
+  resumenCalculo: ResumenCalculo | null = null;
   periodo: any;
   nivel_load: any;
   selectednivel: any;
@@ -253,6 +256,7 @@ export class EvaluacionAspirantesComponent implements OnInit {
     if (!this.puedeConsultar || this.guardandoEvaluacion || this.calculandoEvaluacion) return;
     this.seleccionFiltros = seleccion;
     this.revisionFiltros++;
+    this.resumenCalculo = null;
     this.loading = false;
     this.PeriodoControl.setValue(seleccion.periodo, { emitEvent: false });
     this.selectPeriodo();
@@ -340,6 +344,7 @@ export class EvaluacionAspirantesComponent implements OnInit {
   }
 
   onProyectoChange() {
+    this.resumenCalculo = null;
     this.proyectos_selected = this.Campo1Control.value;
     this.criterio_selected = [];
     this.criterios = [];
@@ -793,6 +798,7 @@ export class EvaluacionAspirantesComponent implements OnInit {
       || this.guardandoEvaluacion || this.calculandoEvaluacion || !this.periodo?.Id || !this.proyectos_selected) return;
     const revision = this.revisionFiltros;
     this.calculandoEvaluacion = true;
+    this.resumenCalculo = null;
     const Evaluacion: any = {};
     Evaluacion.IdPersona = <Array<any>>[];
     Evaluacion.IdPeriodo = this.periodo.Id;
@@ -817,9 +823,19 @@ export class EvaluacionAspirantesComponent implements OnInit {
       (response: any) => {
         if (!this.puedeCalcular || revision !== this.revisionFiltros) return;
         if (response.Status === 200) {
-          this.popUpManager.showSuccessAlert(
-            this.translate.instant("admision.calculo_exito")
-          );
+          this.resumenCalculo = resumirCalculo(response, this.Aspirantes);
+          if (this.resumenCalculo.faltantes.length === 0) {
+            this.popUpManager.showSuccessAlert(
+              this.translate.instant("admision.calculo_exito")
+            );
+          } else {
+            this.popUpManager.showAlert(
+              this.translate.instant("resumenCalculo.titulo"),
+              this.translate.instant("resumenCalculo.aviso", {
+                calculados: this.resumenCalculo.calculados, faltantes: this.resumenCalculo.faltantes.length,
+              })
+            );
+          }
           this.recargarComponenteTabla();
         } else {
           this.popUpManager.showErrorToast(
