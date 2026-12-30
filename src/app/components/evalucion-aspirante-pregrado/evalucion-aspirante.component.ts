@@ -18,6 +18,7 @@ import { OikosService } from 'src/app/services/oikos.service';
 import { MatSort } from '@angular/material/sort';
 import { TerceroMidService } from 'src/app/services/sga_tercero_mid.service';
 import { cifrasDe, cuerpoAplicar, cuerpoVistaPrevia, gruposDe, leerResultado, puedeAplicar, ResultadoPuntajeMinimo } from './puntaje-minimo.util';
+import { criteriosCalificables } from './listado-pregrado.util';
 
 
 
@@ -290,16 +291,14 @@ export class EvalucionAspirantePregradoComponent {
     this.loading = true;
     const requisito: any = await this.recuperarRequisitoProgramaAcademico(this.selectedcurricular, this.periodoId);
     if (!this.puedeConsultar) { this.loading = false; return; }
-    this.requisitosActuales = requisito;
+    this.requisitosActuales = criteriosCalificables(requisito);
 
     this.selectcriterio = false;
     this.criterio_selected = [];
     this.selectCriterio = [];
 
     for (const element of this.requisitosActuales) {
-      if (this.requisitosActuales != "ICFES") {
-        this.selectCriterio.push(element.RequisitoId);
-      }
+      this.selectCriterio.push(element.RequisitoId);
     }
     this.loading = false;
   }
