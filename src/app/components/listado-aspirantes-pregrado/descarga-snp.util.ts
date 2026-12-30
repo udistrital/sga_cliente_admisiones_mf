@@ -23,10 +23,8 @@ export interface FilaDescarga {
   Nombre: string;
   Recibo: string;
   EstadoRecibo: string;
-  /** AAAA-MM-DD; solo en recibos pendientes o vencidos que el JBPM conoce. */
+  /** AAAA-MM-DD; solo en recibos pendientes o vencidos. */
   FechaLimite?: string;
-  /** Por qué quedó "Sin verificar" cuando el JBPM sí respondió (varios recibos con estados distintos). */
-  MotivoRecibo?: string;
 }
 
 export interface BloqueDescarga {
@@ -133,8 +131,7 @@ export async function recorrerPeriodo(
   }
 
   // Una pasada más para los "Sin verificar": se vuelven a pedir los bloques donde quedaron
-  // Las que traen motivo no se reintentan: el JBPM respondió y volvería a decir lo mismo.
-  const pendientes = res.filas.filter(f => f.EstadoRecibo === ESTADO_SIN_VERIFICAR && !f.MotivoRecibo);
+  const pendientes = res.filas.filter(f => f.EstadoRecibo === ESTADO_SIN_VERIFICAR);
   res.reintentadas = pendientes.length;
   if (pendientes.length === 0) return res;
   const porFicha = new Map<number, FilaDescarga>(res.filas.map(f => [f.FichaId, f]));
@@ -191,7 +188,6 @@ export interface Excluido {
   EstadoRecibo: string;
   Recibo: string;
   FechaLimite?: string;
-  MotivoRecibo?: string;
   Nombre: string;
   Documento: string;
   ProgramaId: number;
@@ -228,7 +224,7 @@ export function consolidar(filas: FilaDescarga[]): Consolidado {
 
   const aExcluido = (f: FilaDescarga, categoria: CategoriaDescarga, extra: Partial<Excluido> = {}): Excluido => ({
     Categoria: categoria, Snp: normalizarSnp(f.Snp), DocumentoExamen: String(f.DocumentoExamen ?? ''),
-    EstadoRecibo: f.EstadoRecibo, Recibo: f.Recibo, FechaLimite: f.FechaLimite, MotivoRecibo: f.MotivoRecibo, Nombre: f.Nombre, Documento: f.Documento,
+    EstadoRecibo: f.EstadoRecibo, Recibo: f.Recibo, FechaLimite: f.FechaLimite, Nombre: f.Nombre, Documento: f.Documento,
     ProgramaId: f.ProgramaId, InscripcionId: f.InscripcionId, PersonaId: f.PersonaId, ...extra,
   });
 
@@ -288,7 +284,7 @@ export function motivoDeExcluido(e: Excluido, t: Traductor): string {
     case 'recibo_no_encontrado':
       return t('listado_pregrado.motivo.recibo_no_encontrado', { recibo });
     case 'sin_verificar':
-      return t(e.MotivoRecibo ? 'listado_pregrado.motivo.varios_recibos' : 'listado_pregrado.motivo.sin_verificar', { recibo });
+      return t('listado_pregrado.motivo.sin_verificar', { recibo });
     case 'conflicto':
       return t('listado_pregrado.motivo.conflicto', { documentos: (e.DocumentosEnConflicto ?? []).join(' ' + t('listado_pregrado.motivo.y') + ' ') });
     case 'sin_snp':

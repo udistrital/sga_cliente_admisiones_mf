@@ -2803,9 +2803,8 @@
       "vencido": "Recibo {{recibo}} vencido",
       "vencido_fecha": "Recibo {{recibo}} vencido el {{fecha}}",
       "sin_recibo": "Sin recibo asociado a la inscripción",
-      "recibo_no_encontrado": "El JBPM no conoce el recibo {{recibo}}",
-      "sin_verificar": "No se pudo verificar el pago del recibo {{recibo}} (el JBPM no respondió bien); vuelva a intentarlo",
-      "varios_recibos": "El JBPM devolvió varios recibos con ese número y estados distintos (recibo {{recibo}})",
+      "recibo_no_encontrado": "El servicio de recibos no encontró el recibo {{recibo}}",
+      "sin_verificar": "No se pudo verificar el pago del recibo {{recibo}} (el servicio de recibos no dio respuesta); vuelva a intentarlo y, si sigue igual, inicie sesión de nuevo",
       "conflicto": "El mismo SNP aparece con los documentos {{documentos}}",
       "sin_snp": "La ficha no tiene SNP",
       "y": "y"
