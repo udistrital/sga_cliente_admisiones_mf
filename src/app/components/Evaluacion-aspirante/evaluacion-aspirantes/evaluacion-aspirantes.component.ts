@@ -35,6 +35,7 @@ import { RespFormat } from "src/app/models/respuesta/response-format";
 import { SeleccionPrograma } from 'src/app/models/proyecto_academico/filtros-programa.models';
 
 import { ResumenCalculo, resumirCalculo } from './resumen-calculo.util';
+import { criteriosIniciales } from './criterio-inicial.util';
 
 @Component({
     selector: "evaluacion-aspirantes",
@@ -54,6 +55,7 @@ export class EvaluacionAspirantesComponent implements OnInit {
   get puedeConsultar(): boolean { return this.acceso.permite(this.permisoConsulta); }
   get puedeEvaluar(): boolean { return this.puedeConsultar && this.acceso.permite(this.permisoGuardar); }
   get puedeCalcular(): boolean { return this.puedeConsultar && this.acceso.permite(this.permisoCalcular); }
+  private criterioPedido = this.esPregrado ? Number(window.sessionStorage.getItem('criterio_inicial')) || null : null;
   guardandoEvaluacion = false;
   calculandoEvaluacion = false;
   toasterService: any;
@@ -571,10 +573,10 @@ export class EvaluacionAspirantesComponent implements OnInit {
             this.btnCalculo = false;
             this.selectcriterio = false;
             this.notas = false;
-            this.criterio_selected = [];
-            this.criterios.forEach(async (element: any) => {
-              await this.criterio_selected.push(element.RequisitoId);
-            });
+            this.criterio_selected = criteriosIniciales(this.criterios, this.criterioPedido);
+            // vale solo para la primera carga
+            this.criterioPedido = null;
+            window.sessionStorage.removeItem('criterio_inicial');
             this.Campo2Control.setValue(this.criterio_selected, { emitEvent: false });
             this.viewtab();
           } else {

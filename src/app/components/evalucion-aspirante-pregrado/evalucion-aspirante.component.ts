@@ -471,6 +471,8 @@ export class EvalucionAspirantePregradoComponent {
     if (!criterio?.RequisitoId?.Id) return;
     //console.log(data, this.requisitosActuales, criterio);
     window.sessionStorage.setItem('tipo_criterio', criterio.RequisitoId.Id.toString());
+    // la pantalla de evaluar abre con este criterio elegido
+    window.sessionStorage.setItem('criterio_inicial', criterio.RequisitoId.Id.toString());
     window.localStorage.setItem('IdPeriodoSelected', String(this.periodoId));
     window.localStorage.setItem('IdProyecto', String(this.selectedcurricular));
     window.localStorage.setItem('Nivel', "1");

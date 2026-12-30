@@ -280,14 +280,18 @@
         <legend><strong>{{'evaluacionPregrado.criterios' | translate}}</strong> </legend>
         <br><br>
       </div>
-      <div class="row-layout contenedor-criterios" style="margin-bottom: 20px;" id="info_basica">
-        @for (criterios of selectCriterio; track criterios) {
-          <mat-card class="exp-card">
-            <mat-card-header>{{ 'evaluacionPregrado.criterio' | translate }}
-            {{criterios.Nombre}}</mat-card-header>
-            <mat-card-content class="folder-icon">
-              <mat-icon fontIcon="folder" class="folder-icon"></mat-icon>
-            </mat-card-content>
+      <div class="contenedor-criterios" style="margin-bottom: 20px;" id="info_basica">
+        @for (criterio of selectCriterio; track criterio) {
+          <button type="button" class="tarjeta-criterio" [disabled]="!puedeEvaluar || loading"
+            (click)="ModuloevaluarAspirante(criterio.Nombre)">
+            <span>{{ 'evaluacionPregrado.criterio' | translate }} {{ criterio.Nombre }}</span>
+            <mat-icon fontIcon="folder" aria-hidden="true"></mat-icon>
+            <span class="tarjeta-accion">{{ 'evaluacionPregrado.abrir_evaluacion' | translate }}
+              <mat-icon fontIcon="arrow_forward" aria-hidden="true"></mat-icon></span>
+          </button>
+        }
+      </div>
+    </mat-card-content>
           </mat-card>
         }
       </div>
