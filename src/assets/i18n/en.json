@@ -2942,7 +2942,6 @@
     "titulo": "Minimum score filter",
     "vista_previa": "Preview: nothing has been changed yet",
     "resultado": "Applied result",
-    "sin_cambios": "Nobody is changed.",
     "minimo_usado": "Minimum global score used",
     "revisados": "Enrolled applicants checked",
     "conservan": "Reach the minimum and keep their status",
@@ -2961,11 +2960,12 @@
     "confirmar": "Confirm: set {{cantidad}} to Not admitted",
     "cerrar": "Close",
     "motivo": {
-      "sin_criterio": "The program has no state exam criterion in this period.",
-      "varios_criterios": "The program has more than one state exam criterion.",
-      "sin_minimo": "The state exam criterion has no minimum score.",
-      "minimo_fuera_de_rango": "The stored minimum score ({{minimo}}) is not between 1 and 500.",
-      "minimo_cambio": "The minimum score changed since the preview. It is now {{minimo}}: preview again."
+      "sin_criterio": "This program has no State exam criterion in {{periodo}}. Set it up in Admission criteria.",
+      "varios_criterios": "This program has more than one State exam criterion in {{periodo}}. Keep only one in Admission criteria.",
+      "sin_minimo": "This program has no minimum score configured in {{periodo}}. Set it up in Admission criteria.",
+      "minimo_fuera_de_rango": "The minimum score of this program in {{periodo}} ({{minimo}}) is not between 1 and 500. Fix it in Admission criteria.",
+      "minimo_cambio": "The minimum score changed since the preview. It is now {{minimo}}: view the preview again.",
+      "sin_inscritos": "There are no applicants in Registered status in this period."
     },
     "detalle": {
       "sin_icfes": "No ICFES evaluation",

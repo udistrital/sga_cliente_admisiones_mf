@@ -1,4 +1,6 @@
 import { cifrasDe, gruposDe, cuerpoAplicar, cuerpoVistaPrevia, leerResultado, puedeAplicar, ResultadoPuntajeMinimo } from './puntaje-minimo.util';
+import es from '../../../assets/i18n/es.json';
+import en from '../../../assets/i18n/en.json';
 
 const persona = (id: number) => ({ InscripcionId: id, Nombre: 'PRUEBA', Documento: '1', Global: 200 });
 const vista = (cambios: Partial<ResultadoPuntajeMinimo> = {}): ResultadoPuntajeMinimo => ({
@@ -17,7 +19,7 @@ describe('puntaje-minimo.util', () => {
     expect(puedeAplicar(vista())).toBe(true);
     expect(puedeAplicar(null)).toBe(false);
     expect(puedeAplicar(vista({ NoAdmitidos: [] }))).toBe(false);
-    expect(puedeAplicar(vista({ Motivo: 'sin_minimo' }))).toBe(false);
+    expect(puedeAplicar(vista({ Motivos: ['sin_minimo'] }))).toBe(false);
     expect(puedeAplicar(vista({ Aplicado: true }))).toBe(false);
   });
   it('no toma como resultado una respuesta con otra forma', () => {
@@ -35,5 +37,22 @@ describe('puntaje-minimo.util', () => {
   it('la columna de observación solo sale en la tabla que tiene alguna', () => {
     const grupos = gruposDe(vista({ Pendientes: [{ ...persona(3), Detalle: 'sin_icfes' }] }));
     expect(grupos.map(g => g.columnas.includes('detalle'))).toEqual([false, true]);
+  });
+
+  it('con uno o varios motivos no deja confirmar', () => {
+    expect(puedeAplicar(vista({ Motivos: ['sin_minimo', 'sin_inscritos'] }))).toBe(false);
+  });
+  it('lee los motivos, también el único que envía un MID anterior', () => {
+    const data = vista({ NoAdmitidos: [] });
+    expect(leerResultado({ Success: true, Data: { ...data, Motivos: ['sin_minimo', 'sin_inscritos'] } })?.Motivos)
+      .toEqual(['sin_minimo', 'sin_inscritos']);
+    expect(leerResultado({ Success: true, Data: { ...data, Motivo: 'sin_minimo' } })?.Motivos).toEqual(['sin_minimo']);
+  });
+  it('todos los motivos tienen texto en los dos idiomas', () => {
+    for (const textos of [es, en]) {
+      for (const motivo of ['sin_criterio', 'varios_criterios', 'sin_minimo', 'minimo_fuera_de_rango', 'minimo_cambio', 'sin_inscritos']) {
+        expect((textos as any).puntajeMinimo.motivo[motivo]).toBeTruthy();
+      }
+    }
   });
 });

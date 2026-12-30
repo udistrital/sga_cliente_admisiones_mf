@@ -46,8 +46,12 @@ export class EvalucionAspirantePregradoComponent {
   get vistaPuntaje(): ResultadoPuntajeMinimo | null { return this.vista; }
   set vistaPuntaje(vista: ResultadoPuntajeMinimo | null) {
     this.vista = vista;
-    this.cifras = vista && !vista.Motivo ? cifrasDe(vista) : [];
-    this.grupos = vista && !vista.Motivo ? gruposDe(vista) : [];
+    this.cifras = vista && !vista.Motivos?.length ? cifrasDe(vista) : [];
+    this.grupos = vista && !vista.Motivos?.length ? gruposDe(vista) : [];
+  }
+  /** El periodo elegido en el desplegable, para nombrarlo en los avisos. */
+  get nombrePeriodo(): string {
+    return this.periodos.find((p: any) => Number(p.Id) === this.periodoId)?.Nombre ?? '';
   }
   get nombrePrograma(): string {
     return this.proyectosPregrado?.find(p => Number(p.Id) === Number(this.selectedcurricular))?.Nombre ?? '';
@@ -225,6 +229,7 @@ export class EvalucionAspirantePregradoComponent {
     this.selectedcurricular = id;
     this.vistaPuntaje = null;
     await this.cargarPeriodo();
+    this.periodo = this.periodoId; // el desplegable maneja Id: así se ve cuál periodo está elegido
     this.viewVariablesPuntajeMinimo = true;
     this.loading = false;
   }

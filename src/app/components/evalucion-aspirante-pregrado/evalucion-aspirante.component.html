@@ -158,9 +158,12 @@
         </mat-select>
       </mat-form-field>
       @if (vistaPuntaje) {
-        @if (vistaPuntaje.Motivo) {
-          <p class="alert warning" role="status"><strong>{{ 'puntajeMinimo.sin_cambios' | translate }}</strong>
-            {{ 'puntajeMinimo.motivo.' + vistaPuntaje.Motivo | translate: { minimo: vistaPuntaje.Minimo } }}</p>
+        @if (vistaPuntaje.Motivos?.length) {
+          <div class="alert warning" role="status">
+            @for (motivo of vistaPuntaje.Motivos; track motivo) {
+              <p>{{ 'puntajeMinimo.motivo.' + motivo | translate: { minimo: vistaPuntaje.Minimo, periodo: nombrePeriodo } }}</p>
+            }
+          </div>
         } @else {
           <h3>{{ (vistaPuntaje.Aplicado ? 'puntajeMinimo.resultado' : 'puntajeMinimo.vista_previa') | translate }}</h3>
           <div class="cifras">

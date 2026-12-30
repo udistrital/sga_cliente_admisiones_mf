@@ -3098,7 +3098,6 @@
     "titulo": "Filtro de puntaje mínimo",
     "vista_previa": "Vista previa: todavía no se ha cambiado nada",
     "resultado": "Resultado aplicado",
-    "sin_cambios": "No se cambia a nadie.",
     "minimo_usado": "Puntaje global mínimo usado",
     "revisados": "Inscritos revisados",
     "conservan": "Alcanzan el mínimo y conservan su estado",
@@ -3117,11 +3116,12 @@
     "confirmar": "Confirmar: pasar {{cantidad}} a No admitido",
     "cerrar": "Cerrar",
     "motivo": {
-      "sin_criterio": "El programa no tiene en este periodo un criterio de examen de Estado.",
-      "varios_criterios": "El programa tiene más de un criterio de examen de Estado.",
-      "sin_minimo": "El criterio del examen de Estado no tiene puntaje mínimo.",
-      "minimo_fuera_de_rango": "El puntaje mínimo guardado ({{minimo}}) no está entre 1 y 500.",
-      "minimo_cambio": "El puntaje mínimo cambió desde la vista previa. Ahora es {{minimo}}: vuelva a ver la vista previa."
+      "sin_criterio": "Este programa no tiene un criterio de examen de Estado en {{periodo}}. Configúralo en Criterios de admisión.",
+      "varios_criterios": "Este programa tiene más de un criterio de examen de Estado en {{periodo}}. Deja solo uno en Criterios de admisión.",
+      "sin_minimo": "Este programa no tiene un puntaje mínimo configurado en {{periodo}}. Configúralo en Criterios de admisión.",
+      "minimo_fuera_de_rango": "El puntaje mínimo de este programa en {{periodo}} ({{minimo}}) no está entre 1 y 500. Corrígelo en Criterios de admisión.",
+      "minimo_cambio": "El puntaje mínimo cambió desde la vista previa. Ahora es {{minimo}}: vuelva a ver la vista previa.",
+      "sin_inscritos": "No hay aspirantes en estado Inscrito en este periodo."
     },
     "detalle": {
       "sin_icfes": "Sin evaluación del ICFES",

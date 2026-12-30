@@ -10,7 +10,8 @@ export interface AspirantePuntaje {
 
 export interface ResultadoPuntajeMinimo {
   Aplicado: boolean;
-  Motivo?: string;
+  /** Por qué no se cambia a nadie; puede haber varios. */
+  Motivos?: string[];
   Criterios?: string[];
   Minimo: number;
   Revisados: number;
@@ -36,7 +37,7 @@ export function cuerpoAplicar(proyecto: number, periodo: number, vista: Resultad
 }
 
 export function puedeAplicar(vista: ResultadoPuntajeMinimo | null): boolean {
-  return !!vista && !vista.Aplicado && !vista.Motivo && vista.NoAdmitidos.length > 0;
+  return !!vista && !vista.Aplicado && !vista.Motivos?.length && vista.NoAdmitidos.length > 0;
 }
 
 /** Los conteos que se muestran en recuadros; errores y omitidos solo si los hay. */
@@ -69,5 +70,7 @@ export function gruposDe(vista: ResultadoPuntajeMinimo) {
 export function leerResultado(respuesta: any): ResultadoPuntajeMinimo | null {
   const data = respuesta?.Data;
   const listas = ['NoAdmitidos', 'Pendientes', 'Errores', 'Omitidos'];
-  return respuesta?.Success === true && data && listas.every(l => Array.isArray(data[l])) ? data : null;
+  if (respuesta?.Success !== true || !data || !listas.every(l => Array.isArray(data[l]))) return null;
+  // un MID anterior envía un solo motivo en "Motivo"
+  return data.Motivo && !data.Motivos ? { ...data, Motivos: [data.Motivo] } : data;
 }
