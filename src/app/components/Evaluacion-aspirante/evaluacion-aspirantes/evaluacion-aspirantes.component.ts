@@ -883,7 +883,8 @@ export class EvaluacionAspirantesComponent implements OnInit {
             this.periodo.Id +
             "&id_proyecto=" +
             this.proyectos_selected +
-            "&tipo_lista=2"
+            // 4: inscritos de pregrado; 2: la lista de posgrado
+            "&tipo_lista=" + (this.esPregrado ? 4 : 2)
         )
         .subscribe(
           (response: any) => {
