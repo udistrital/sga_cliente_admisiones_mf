@@ -18,7 +18,7 @@ import { OikosService } from 'src/app/services/oikos.service';
 import { MatSort } from '@angular/material/sort';
 import { TerceroMidService } from 'src/app/services/sga_tercero_mid.service';
 import { cifrasDe, cuerpoAplicar, cuerpoVistaPrevia, gruposDe, leerResultado, puedeAplicar, ResultadoPuntajeMinimo } from './puntaje-minimo.util';
-import { criteriosCalificables } from './listado-pregrado.util';
+import { criteriosCalificables, filaDeInscripcion, muestraEvaluar } from './listado-pregrado.util';
 
 
 
@@ -100,7 +100,7 @@ export class EvalucionAspirantePregradoComponent {
 
   columnsCurriculares = ['curricular', 'estado', 'accion'];
   columnsFacultades = ['facultad', 'estado', '%', 'accion'];
-  columnspuntajeaspirantes: string[] = ['Credencial', 'Nombre'];
+  columnspuntajeaspirantes: string[] = ['Credencial', 'Nombre', 'Estado'];
 
   constructor(
     private router: Router,
@@ -341,15 +341,13 @@ export class EvalucionAspirantePregradoComponent {
         sinResolver.push(inscripcion.PersonaId);
       }
 
-      const dataInscrito: any = {
-        "Credencial": 123,
-        "Nombre": persona?.NombreCompleto ?? this.translate.instant('evaluacionPregrado.sin_datos_tercero'),
-        "InscripcionId": inscripcion.Id
-      }
+      const dataInscrito = filaDeInscripcion(inscripcion,
+        persona?.NombreCompleto ?? this.translate.instant('evaluacionPregrado.sin_datos_tercero'), this.requisitosActuales);
       inscritosData.push(dataInscrito);
     }
     if (!this.puedeConsultar) return;
-    inscritosData = this.agregarColumnasCriterios(inscritosData)
+    this.columnspuntajeaspirantes = ['Credencial', 'Nombre', 'Estado',
+      ...this.requisitosActuales.map((r: any) => r.RequisitoId.Nombre)];
     await this.agregarNotasCriterios(inscritosData);
     if (!this.puedeConsultar) return;
     this.datasourcePuntajeAspirantes = new MatTableDataSource(inscritosData);
@@ -370,17 +368,8 @@ export class EvalucionAspirantePregradoComponent {
     }
   }
 
-  agregarColumnasCriterios(data: any) {
-    this.columnspuntajeaspirantes = ['Credencial', 'Nombre'];
-    this.requisitosActuales.forEach((element: any) => {
-      this.columnspuntajeaspirantes.push(element.RequisitoId.Nombre);
-    });
-    for (const item of data) {
-      for (const requisito of this.requisitosActuales) {
-        item[requisito.RequisitoId.Nombre] = "";
-      }
-    }
-    return data;
+  muestraEvaluar(fila: any, columna: string): boolean {
+    return muestraEvaluar(fila, columna, this.requisitosActuales);
   }
 
   // Rellena cada columna de criterio con la NotaRequisito de la evaluación activa de esa inscripción.
@@ -425,7 +414,6 @@ export class EvalucionAspirantePregradoComponent {
     });
   }
 
-  //TODO: AÑADIR ESTADO DE INSCRIPCIÓN A ESTA PETICIÓN PARA QUE SE MUESTREN LOS INSCRITOS
   recuperarInscripciones(programaId: any, periodoId: any) {
     return new Promise((resolve, reject) => {
       this.InscripcionService.get(`inscripcion?query=Activo:true,ProgramaAcademicoId:${programaId},PeriodoId:${periodoId}&sortby=Id&order=asc&limit=0`)

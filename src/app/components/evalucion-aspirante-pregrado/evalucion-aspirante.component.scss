@@ -255,3 +255,13 @@ mat-form-field {
     font-size: 0.8rem;
   }
 }
+
+
+// el listado no se sale de la tarjeta: se desplaza dentro de ella
+mat-card-content {
+    box-sizing: border-box;
+}
+
+.table {
+    overflow-x: auto;
+}
