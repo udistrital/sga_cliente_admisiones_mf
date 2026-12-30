@@ -17,6 +17,8 @@ import { EvaluacionInscripcionService } from 'src/app/services/evaluacion_inscri
 import { OikosService } from 'src/app/services/oikos.service';
 import { MatSort } from '@angular/material/sort';
 import { TerceroMidService } from 'src/app/services/sga_tercero_mid.service';
+import { cifrasDe, cuerpoAplicar, cuerpoVistaPrevia, gruposDe, leerResultado, puedeAplicar, ResultadoPuntajeMinimo } from './puntaje-minimo.util';
+import { criteriosCalificables, filaDeInscripcion, muestraEvaluar } from './listado-pregrado.util';
 
 
 
@@ -39,6 +41,23 @@ export class EvalucionAspirantePregradoComponent {
   get periodoId(): number { return Number(this.periodo?.Id ?? this.periodo) || 0; }
   descargando = false;
   actualizandoPuntaje = false;
+  private vista: ResultadoPuntajeMinimo | null = null;
+  cifras: ReturnType<typeof cifrasDe> = [];
+  grupos: ReturnType<typeof gruposDe> = [];
+  get vistaPuntaje(): ResultadoPuntajeMinimo | null { return this.vista; }
+  set vistaPuntaje(vista: ResultadoPuntajeMinimo | null) {
+    this.vista = vista;
+    this.cifras = vista && !vista.Motivos?.length ? cifrasDe(vista) : [];
+    this.grupos = vista && !vista.Motivos?.length ? gruposDe(vista) : [];
+  }
+  /** El periodo elegido en el desplegable, para nombrarlo en los avisos. */
+  get nombrePeriodo(): string {
+    return this.periodos.find((p: any) => Number(p.Id) === this.periodoId)?.Nombre ?? '';
+  }
+  get nombrePrograma(): string {
+    return this.proyectosPregrado?.find(p => Number(p.Id) === Number(this.selectedcurricular))?.Nombre ?? '';
+  }
+  get puedeAplicarPuntaje(): boolean { return this.puedeFiltrar && puedeAplicar(this.vistaPuntaje); }
   get puedeEvaluar(): boolean { return this.puedeConsultar && this.acceso.permite('guardar_evaluacion_aspirantes_pregrado'); }
   get puedeFiltrar(): boolean { return this.puedeConsultar && this.acceso.permite('filtrar_aspirantes_puntaje_minimo'); }
   @ViewChild('paginator1') paginator1!: MatPaginator;
@@ -81,7 +100,7 @@ export class EvalucionAspirantePregradoComponent {
 
   columnsCurriculares = ['curricular', 'estado', 'accion'];
   columnsFacultades = ['facultad', 'estado', '%', 'accion'];
-  columnspuntajeaspirantes: string[] = ['Credencial', 'Nombre'];
+  columnspuntajeaspirantes: string[] = ['Credencial', 'Nombre', 'Estado'];
 
   constructor(
     private router: Router,
@@ -209,40 +228,47 @@ export class EvalucionAspirantePregradoComponent {
       || this.loading || this.actualizandoPuntaje || !this.proyectoPermitido(id)) return;
     this.loading = true;
     this.selectedcurricular = id;
+    this.vistaPuntaje = null;
     await this.cargarPeriodo();
+    this.periodo = this.periodoId; // el desplegable maneja Id: así se ve cuál periodo está elegido
     this.viewVariablesPuntajeMinimo = true;
     this.loading = false;
   }
 
   async realizarBusquedaPuntajeMinimo() {
     if (!this.puedeFiltrar || !this.periodoId || !this.selectedcurricular || this.actualizandoPuntaje) return;
-    const body = {
-      proyecto: this.selectedcurricular + "",
-      periodo: String(this.periodoId)
-    }
-    try { await this.actualizarAspirantes(body); } catch { /* El método de guardado informa el error. */ }
+    this.vistaPuntaje = null;
+    await this.enviarPuntajeMinimo(cuerpoVistaPrevia(this.selectedcurricular, this.periodoId));
   }
 
-  actualizarAspirantes(body: any) {
+  async aplicarPuntajeMinimo() {
+    if (!this.puedeAplicarPuntaje || this.actualizandoPuntaje) return;
+    await this.enviarPuntajeMinimo(cuerpoAplicar(this.selectedcurricular!, this.periodoId, this.vistaPuntaje!));
+  }
+
+  cerrarPuntajeMinimo() {
+    this.vistaPuntaje = null;
+    this.viewVariablesPuntajeMinimo = false;
+  }
+
+  private enviarPuntajeMinimo(body: { proyecto: string, periodo: string }): Promise<void> {
     if (!this.acceso.validar('ver_evaluacion_aspirantes_pregrado') || !this.acceso.validar('filtrar_aspirantes_puntaje_minimo')
-      || this.actualizandoPuntaje || !this.periodoId || !this.selectedcurricular
-      || !this.proyectoPermitido(this.selectedcurricular)
-      || Number(body.periodo) !== this.periodoId || Number(body.proyecto) !== this.selectedcurricular) return Promise.resolve();
+      || !this.proyectoPermitido(this.selectedcurricular!)) return Promise.resolve();
     this.actualizandoPuntaje = true;
-    return new Promise((resolve, reject) => {
-      this.sgaMidAdmisiones.put(`admision/puntaje-minimo`, body)
-        .pipe(finalize(() => { this.actualizandoPuntaje = false; })).subscribe((res: any) => {
-          if (!this.puedeFiltrar) { resolve(res); return; }
-          this.viewVariablesPuntajeMinimo = false;
-          this.popUpManager.showAlert(this.translate.instant('admision.actualizacion_aspirantes_puntaje_minimo'), this.translate.instant('admision.exito_actualizar_aspirantes'))
-          resolve(res)
-        },
-          (error: any) => {
-            this.popUpManager.showErrorAlert(this.translate.instant('admision.error_actualizar_aspirantes'));
-            this.loading = false;
-            console.error(error);
-            reject([]);
-          });
+    const fallo = (error: any) => {
+      this.vistaPuntaje = null;
+      this.popUpManager.showErrorAlert(this.translate.instant('admision.error_actualizar_aspirantes'));
+      console.error(error);
+    };
+    return new Promise(resolve => {
+      this.sgaMidAdmisiones.put('admision/puntaje-minimo', body)
+        .pipe(finalize(() => { this.actualizandoPuntaje = false; resolve(); }))
+        .subscribe((res: any) => {
+          // si entretanto se cambió de programa o de periodo, la respuesta ya no corresponde a lo que se ve
+          if (!this.puedeFiltrar || Number(body.proyecto) !== this.selectedcurricular || Number(body.periodo) !== this.periodoId) return;
+          const resultado = leerResultado(res);
+          if (resultado) { this.vistaPuntaje = resultado; } else { fallo(res); }
+        }, fallo);
     });
   }
 
@@ -265,16 +291,14 @@ export class EvalucionAspirantePregradoComponent {
     this.loading = true;
     const requisito: any = await this.recuperarRequisitoProgramaAcademico(this.selectedcurricular, this.periodoId);
     if (!this.puedeConsultar) { this.loading = false; return; }
-    this.requisitosActuales = requisito;
+    this.requisitosActuales = criteriosCalificables(requisito);
 
     this.selectcriterio = false;
     this.criterio_selected = [];
     this.selectCriterio = [];
 
     for (const element of this.requisitosActuales) {
-      if (this.requisitosActuales != "ICFES") {
-        this.selectCriterio.push(element.RequisitoId);
-      }
+      this.selectCriterio.push(element.RequisitoId);
     }
     this.loading = false;
   }
@@ -317,15 +341,13 @@ export class EvalucionAspirantePregradoComponent {
         sinResolver.push(inscripcion.PersonaId);
       }
 
-      const dataInscrito: any = {
-        "Credencial": 123,
-        "Nombre": persona?.NombreCompleto ?? this.translate.instant('evaluacionPregrado.sin_datos_tercero'),
-        "InscripcionId": inscripcion.Id
-      }
+      const dataInscrito = filaDeInscripcion(inscripcion,
+        persona?.NombreCompleto ?? this.translate.instant('evaluacionPregrado.sin_datos_tercero'), this.requisitosActuales);
       inscritosData.push(dataInscrito);
     }
     if (!this.puedeConsultar) return;
-    inscritosData = this.agregarColumnasCriterios(inscritosData)
+    this.columnspuntajeaspirantes = ['Credencial', 'Nombre', 'Estado',
+      ...this.requisitosActuales.map((r: any) => r.RequisitoId.Nombre)];
     await this.agregarNotasCriterios(inscritosData);
     if (!this.puedeConsultar) return;
     this.datasourcePuntajeAspirantes = new MatTableDataSource(inscritosData);
@@ -346,17 +368,8 @@ export class EvalucionAspirantePregradoComponent {
     }
   }
 
-  agregarColumnasCriterios(data: any) {
-    this.columnspuntajeaspirantes = ['Credencial', 'Nombre'];
-    this.requisitosActuales.forEach((element: any) => {
-      this.columnspuntajeaspirantes.push(element.RequisitoId.Nombre);
-    });
-    for (const item of data) {
-      for (const requisito of this.requisitosActuales) {
-        item[requisito.RequisitoId.Nombre] = "";
-      }
-    }
-    return data;
+  muestraEvaluar(fila: any, columna: string): boolean {
+    return muestraEvaluar(fila, columna, this.requisitosActuales);
   }
 
   // Rellena cada columna de criterio con la NotaRequisito de la evaluación activa de esa inscripción.
@@ -401,7 +414,6 @@ export class EvalucionAspirantePregradoComponent {
     });
   }
 
-  //TODO: AÑADIR ESTADO DE INSCRIPCIÓN A ESTA PETICIÓN PARA QUE SE MUESTREN LOS INSCRITOS
   recuperarInscripciones(programaId: any, periodoId: any) {
     return new Promise((resolve, reject) => {
       this.InscripcionService.get(`inscripcion?query=Activo:true,ProgramaAcademicoId:${programaId},PeriodoId:${periodoId}&sortby=Id&order=asc&limit=0`)
@@ -446,6 +458,8 @@ export class EvalucionAspirantePregradoComponent {
     if (!criterio?.RequisitoId?.Id) return;
     //console.log(data, this.requisitosActuales, criterio);
     window.sessionStorage.setItem('tipo_criterio', criterio.RequisitoId.Id.toString());
+    // la pantalla de evaluar abre con este criterio elegido
+    window.sessionStorage.setItem('criterio_inicial', criterio.RequisitoId.Id.toString());
     window.localStorage.setItem('IdPeriodoSelected', String(this.periodoId));
     window.localStorage.setItem('IdProyecto', String(this.selectedcurricular));
     window.localStorage.setItem('Nivel', "1");

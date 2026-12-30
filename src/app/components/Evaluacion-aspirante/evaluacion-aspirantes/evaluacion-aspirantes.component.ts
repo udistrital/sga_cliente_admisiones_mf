@@ -34,6 +34,9 @@ import { RespFormat } from "src/app/models/respuesta/response-format";
 
 import { SeleccionPrograma } from 'src/app/models/proyecto_academico/filtros-programa.models';
 
+import { ResumenCalculo, resumirCalculo } from './resumen-calculo.util';
+import { criteriosIniciales } from './criterio-inicial.util';
+
 @Component({
     selector: "evaluacion-aspirantes",
     templateUrl: "./evaluacion-aspirantes.component.html",
@@ -52,6 +55,7 @@ export class EvaluacionAspirantesComponent implements OnInit {
   get puedeConsultar(): boolean { return this.acceso.permite(this.permisoConsulta); }
   get puedeEvaluar(): boolean { return this.puedeConsultar && this.acceso.permite(this.permisoGuardar); }
   get puedeCalcular(): boolean { return this.puedeConsultar && this.acceso.permite(this.permisoCalcular); }
+  private criterioPedido = this.esPregrado ? Number(window.sessionStorage.getItem('criterio_inicial')) || null : null;
   guardandoEvaluacion = false;
   calculandoEvaluacion = false;
   toasterService: any;
@@ -124,6 +128,7 @@ export class EvaluacionAspirantesComponent implements OnInit {
   selectprograma: boolean = true;
   selectcriterio: boolean = true;
   btnCalculo: boolean = true;
+  resumenCalculo: ResumenCalculo | null = null;
   periodo: any;
   nivel_load: any;
   selectednivel: any;
@@ -253,6 +258,7 @@ export class EvaluacionAspirantesComponent implements OnInit {
     if (!this.puedeConsultar || this.guardandoEvaluacion || this.calculandoEvaluacion) return;
     this.seleccionFiltros = seleccion;
     this.revisionFiltros++;
+    this.resumenCalculo = null;
     this.loading = false;
     this.PeriodoControl.setValue(seleccion.periodo, { emitEvent: false });
     this.selectPeriodo();
@@ -340,6 +346,7 @@ export class EvaluacionAspirantesComponent implements OnInit {
   }
 
   onProyectoChange() {
+    this.resumenCalculo = null;
     this.proyectos_selected = this.Campo1Control.value;
     this.criterio_selected = [];
     this.criterios = [];
@@ -566,10 +573,10 @@ export class EvaluacionAspirantesComponent implements OnInit {
             this.btnCalculo = false;
             this.selectcriterio = false;
             this.notas = false;
-            this.criterio_selected = [];
-            this.criterios.forEach(async (element: any) => {
-              await this.criterio_selected.push(element.RequisitoId);
-            });
+            this.criterio_selected = criteriosIniciales(this.criterios, this.criterioPedido);
+            // vale solo para la primera carga
+            this.criterioPedido = null;
+            window.sessionStorage.removeItem('criterio_inicial');
             this.Campo2Control.setValue(this.criterio_selected, { emitEvent: false });
             this.viewtab();
           } else {
@@ -793,6 +800,7 @@ export class EvaluacionAspirantesComponent implements OnInit {
       || this.guardandoEvaluacion || this.calculandoEvaluacion || !this.periodo?.Id || !this.proyectos_selected) return;
     const revision = this.revisionFiltros;
     this.calculandoEvaluacion = true;
+    this.resumenCalculo = null;
     const Evaluacion: any = {};
     Evaluacion.IdPersona = <Array<any>>[];
     Evaluacion.IdPeriodo = this.periodo.Id;
@@ -817,9 +825,19 @@ export class EvaluacionAspirantesComponent implements OnInit {
       (response: any) => {
         if (!this.puedeCalcular || revision !== this.revisionFiltros) return;
         if (response.Status === 200) {
-          this.popUpManager.showSuccessAlert(
-            this.translate.instant("admision.calculo_exito")
-          );
+          this.resumenCalculo = resumirCalculo(response, this.Aspirantes);
+          if (this.resumenCalculo.faltantes.length === 0) {
+            this.popUpManager.showSuccessAlert(
+              this.translate.instant("admision.calculo_exito")
+            );
+          } else {
+            this.popUpManager.showAlert(
+              this.translate.instant("resumenCalculo.titulo"),
+              this.translate.instant("resumenCalculo.aviso", {
+                calculados: this.resumenCalculo.calculados, faltantes: this.resumenCalculo.faltantes.length,
+              })
+            );
+          }
           this.recargarComponenteTabla();
         } else {
           this.popUpManager.showErrorToast(
@@ -883,7 +901,8 @@ export class EvaluacionAspirantesComponent implements OnInit {
             this.periodo.Id +
             "&id_proyecto=" +
             this.proyectos_selected +
-            "&tipo_lista=2"
+            // 4: inscritos de pregrado; 2: la lista de posgrado
+            "&tipo_lista=" + (this.esPregrado ? 4 : 2)
         )
         .subscribe(
           (response: any) => {
@@ -1203,6 +1222,11 @@ export class EvaluacionAspirantesComponent implements OnInit {
           }
         );
     });
+  }
+
+  /** Criterios con tarjeta para calificar a mano; el ICFES se carga del archivo del SNP. */
+  get tarjetas(): any[] {
+    return this.puedeEvaluar ? (this.criterio_selected || []).filter(c => c.Nombre != 'ICFES') : [];
   }
 
   ajustarTitulo(titulo: string) {

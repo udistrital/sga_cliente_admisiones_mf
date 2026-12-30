@@ -43,10 +43,10 @@
             </section>
             <!-- Tag de criterios -->
             <section class="container-tag-criterios">
-              <div class="container">
-                @for (criterio of criterio_selected; track criterio) {
-                  <div id="info_basica">
-                    @if (criterio.Nombre != 'ICFES' && puedeEvaluar) {
+              @if (tarjetas.length) {
+                <div class="container">
+                  @for (criterio of tarjetas; track criterio) {
+                    <div id="info_basica">
                       <mat-card
                         class="exp-card"
                         (click)="perfil_editar(criterio)"
@@ -61,10 +61,10 @@
                           ></mat-icon>
                         </mat-card-content>
                       </mat-card>
-                    }
-                  </div>
-                }
-              </div>
+                    </div>
+                  }
+                </div>
+              }
               <!--Botón de calculo de nota final-->
               <div class="text-center">
                 @if (notas && puedeCalcular) {
@@ -79,6 +79,18 @@
                   </button>
                 }
               </div>
+              @if (resumenCalculo && resumenCalculo.faltantes.length) {
+                <div class="aviso-faltantes" role="status">
+                  <h4>{{ "resumenCalculo.titulo" | translate }}</h4>
+                  <p>{{ "resumenCalculo.aviso" | translate: { calculados: resumenCalculo.calculados, faltantes: resumenCalculo.faltantes.length } }}</p>
+                  <ul>
+                    @for (faltante of resumenCalculo.faltantes; track $index) {
+                      <li><strong>{{ faltante.nombre }}</strong>: {{ "resumenCalculo.motivo." + faltante.motivo | translate }}
+                        {{ faltante.criterios }}</li>
+                    }
+                  </ul>
+                </div>
+              }
               <div>
                 @if (mostrarBoton) {
                   <button
