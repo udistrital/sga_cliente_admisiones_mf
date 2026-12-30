@@ -30,6 +30,7 @@ import { SubcriteriosDialogComponent } from "../subcriterios-dialog/subcriterios
 import { DependenciasVinculacionTercero } from "src/app/models/admision/dependencia_vinculacion_tercero";
 import { RespFormat } from "src/app/models/respuesta/response-format";
 
+import { aplicarPuntajeMinimo, asignacionesADesactivar, leerExamenEstado, leerPorcentajeEspecifico, puntajeMinimoValido } from './criterio-admision.util';
 import { SeleccionPrograma } from 'src/app/models/proyecto_academico/filtros-programa.models';
 
 @Component({
@@ -85,6 +86,7 @@ export class CriterioAdmisionComponent implements OnChanges {
   valorMinimo: any = 0;
   vigencia: any = 0
   validarExistenciaExamenEstado: boolean = false;
+  readonly minimoErrorMatcher = { isErrorState: () => !this.puntajeMinimoValido };
 
   percentage_info: number = 0;
   percentage_acad: number = 0;
@@ -454,6 +456,8 @@ export class CriterioAdmisionComponent implements OnChanges {
               const criterio_aux: any = this.criterios.find(
                 (e: any) => e.Id === element.RequisitoId.Id
               );
+              // asignación de un criterio desactivado: no se muestra ni se modifica
+              if (!criterio_aux) { return; }
               const subcriterios_aux = JSON.parse(
                 element.PorcentajeEspecifico
               ).areas;
@@ -461,12 +465,8 @@ export class CriterioAdmisionComponent implements OnChanges {
               const ofertarOpcion_aux2 = element.OfertarOpcion2;
               const ofertarOpcion_aux3 = element.OfertarOpcion3;
 
-              if (element.PuntajeMinimoExamenEstado) {
-                const valorMinimo_aux = element.PuntajeMinimoExamenEstado;
-                this.valorMinimo = valorMinimo_aux;
-              }
               if (criterio_aux.ExamenEstado) {
-                this.vigencia = this.leerPorcentajeEspecifico(element.PorcentajeEspecifico).vigencia ?? 0;
+                this.leerExamenEstado(element);
               }
 
               criterio_aux.Subcriterios.forEach((sub: any) => {
@@ -490,7 +490,12 @@ export class CriterioAdmisionComponent implements OnChanges {
             this.Campo2Control.setValue(this.criterio_selected, {
               emitEvent: false,
             });
-            this.viewtab();
+            // cargar la pantalla no puede desactivar nada: sin criterios vigentes no se guarda
+            if (this.criterio_selected.length > 0) {
+              this.viewtab();
+            } else {
+              this.selectTipo = false;
+            }
           } else {
             this.criterio_selected = [];
             this.ofertarOpcion2.controls["opcion"].setValue(false);
@@ -883,7 +888,7 @@ export class CriterioAdmisionComponent implements OnChanges {
                       this.areas = {};
                       this.areas.areas = objectConcat;
                       // la vigencia es de la fila del examen de Estado: se conserva la que ya tenga esta fila
-                      const vigenciaFila = this.leerPorcentajeEspecifico(requisitoPut.PorcentajeEspecifico).vigencia;
+                      const vigenciaFila = leerPorcentajeEspecifico(requisitoPut.PorcentajeEspecifico).vigencia;
                       if (vigenciaFila !== undefined) {
                         this.areas.vigencia = vigenciaFila;
                       }
@@ -916,6 +921,12 @@ export class CriterioAdmisionComponent implements OnChanges {
 
   async guardar(settings: { confirm: boolean } = { confirm: true }) {
     if (!this.acceso.validar('asignar_criterios_admision')) return;
+    if (settings.confirm && this.criterioEsExamenEstado && !this.puntajeMinimoValido) {
+      this.popUpManager.showErrorToast(
+        this.translate.instant("admision.erro_puntaje_minimo")
+      );
+      return;
+    }
     if (this.calcularPorcentaje() !== 100 && settings.confirm) {
       if (settings.confirm) {
         this.popUpManager.showErrorToast(
@@ -939,26 +950,25 @@ export class CriterioAdmisionComponent implements OnChanges {
               const r = <any>res;
               if (res !== null && r.Type !== "error") {
                 if (res.length >= 1 && Object.keys(res[0]).length > 0) {
-                  for (let i = 0; i < r.length; i++) {
-                    let contieneId = this.dataSource.data.some(
-                      (objeto) => objeto.Id === r[i].RequisitoId.Id
-                    );
-                    if (!contieneId && r[i].Activo != false) {
-                      r[i].Activo = false;
-                      var requisitoPut = r[i];
-                      this.requisitoPut(requisitoPut, settings.confirm);
-                    }
-                  }
+                  asignacionesADesactivar(r, this.dataSource.data, this.criterios || []).forEach((registro: any) => {
+                    registro.Activo = false;
+                    this.requisitoPut(registro, settings.confirm);
+                  });
                   for (let j = 0; j < this.dataSource.data.length; j++) {
                     let existe = false;
 
                     for (let i = 0; i < r.length; i++) {
                       if (this.dataSource.data[j].Id == r[i].RequisitoId.Id) {
+                        // al reactivar el del examen de Estado se conserva lo que ya tenía guardado
+                        if (r[i].Activo === false && this.esExamenEstado(r[i].RequisitoId.Id)) {
+                          this.leerExamenEstado(r[i]);
+                        }
                         r[i].Activo = true;
                         var requisitoPut = r[i];
                         requisitoPut.PorcentajeGeneral =
                           +this.dataSource.data[j].Porcentaje;
                         this.aplicarVigencia(requisitoPut, this.dataSource.data[j].Id);
+                        this.aplicarPuntajeMinimo(requisitoPut, this.dataSource.data[j].Id, settings.confirm);
                         existe = true;
                         break;
                       }
@@ -1020,6 +1030,7 @@ export class CriterioAdmisionComponent implements OnChanges {
                           requisitoPut.PorcentajeGeneral =
                             +this.dataSource.data[j].Porcentaje;
                           this.aplicarVigencia(requisitoPut, this.dataSource.data[j].Id);
+                          this.aplicarPuntajeMinimo(requisitoPut, this.dataSource.data[j].Id, settings.confirm);
                           existe = true;
                           break;
                         }
@@ -1065,13 +1076,21 @@ export class CriterioAdmisionComponent implements OnChanges {
     return /^[0-9]*$/.test(String(this.vigencia ?? "").trim());
   }
 
-  private leerPorcentajeEspecifico(valor: any): any {
-    try {
-      const obj = typeof valor === "string" ? JSON.parse(valor || "{}") : valor;
-      return obj && typeof obj === "object" ? obj : {};
-    } catch {
-      return {};
-    }
+  // --- Puntaje global mínimo del examen de Estado (entero de 0 a 500; 0 o vacío = sin mínimo) ---
+  get puntajeMinimoValido(): boolean {
+    return puntajeMinimoValido(this.valorMinimo);
+  }
+
+  private esExamenEstado(criterioId: any): boolean {
+    return !!(this.criterios || []).find((c: any) => c.Id == criterioId)?.ExamenEstado;
+  }
+
+  private leerExamenEstado(requisito: any): void {
+    ({ valorMinimo: this.valorMinimo, vigencia: this.vigencia } = leerExamenEstado(requisito));
+  }
+
+  private aplicarPuntajeMinimo(requisito: any, criterioId: any, confirm: boolean): void {
+    aplicarPuntajeMinimo(requisito, this.valorMinimo, this.esExamenEstado(criterioId), confirm);
   }
 
   // Escribe la vigencia en el PorcentajeEspecifico de la fila del criterio marcado como examen de Estado,
@@ -1079,7 +1098,7 @@ export class CriterioAdmisionComponent implements OnChanges {
   private aplicarVigencia(requisito: any, criterioId: any): void {
     const criterio = (this.criterios || []).find((c: any) => c.Id == criterioId);
     if (!criterio?.ExamenEstado || !this.vigenciaValida) return;
-    const especifico = this.leerPorcentajeEspecifico(requisito.PorcentajeEspecifico);
+    const especifico = leerPorcentajeEspecifico(requisito.PorcentajeEspecifico);
     const vigencia = String(this.vigencia ?? "").trim() === "" ? 0 : Number(this.vigencia);
     if (vigencia === 0 && especifico.vigencia === undefined) return;
     especifico.vigencia = vigencia;
@@ -1099,7 +1118,7 @@ export class CriterioAdmisionComponent implements OnChanges {
     this.aplicarVigencia(requisitoPost, this.dataSource.data[i].Id);
     requisitoPost.OfertarOpcion2 = this.ofertarOpcion2.value.opcion;
     requisitoPost.OfertarOpcion3 = this.ofertarOpcion3.value.opcion;
-    requisitoPost.PuntajeMinimoExamenEstado = Number(this.valorMinimo);
+    this.aplicarPuntajeMinimo(requisitoPost, this.dataSource.data[i].Id, confirm);
 
     const objectConcat = [{}];
     for (let i = 0; i < this.opciones.length; i++) {

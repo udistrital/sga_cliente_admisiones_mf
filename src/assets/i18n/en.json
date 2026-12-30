@@ -1627,6 +1627,8 @@
         "valor_minimo": "Minimum value:",
         "vigencia_anios": "Validity (years)",
         "vigencia_ayuda": "0 or empty = no limit",
+        "puntaje_minimo_ayuda": "0 or empty = no minimum",
+        "erro_puntaje_minimo": "Enter a whole number from 0 to 500",
         "erro_vigencia": "Enter a whole number of years (0 or empty = no limit)",
         "listar_aspirantes_proyecto": "List applicants for active projects",
         "proyecto_sin_aspirantes": "This project does not have applicants",
