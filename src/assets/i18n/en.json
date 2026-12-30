@@ -2937,5 +2937,43 @@
   "listado-oficializados": {
     "solicitud_correos_exito": "The institutional email request was sent.",
     "solicitud_correos_error": "The institutional email request could not be sent. Try again."
+  },
+  "puntajeMinimo": {
+    "vista_previa": "Preview: nothing has been changed yet",
+    "resultado": "Applied result",
+    "sin_cambios": "Nobody is changed.",
+    "minimo_usado": "Minimum global score used",
+    "revisados": "Enrolled applicants checked",
+    "conservan": "Reach the minimum and keep their status",
+    "pasaran": "Will become Not admitted",
+    "pasaron": "Became Not admitted",
+    "pendientes": "Pending (no global score, keep their status)",
+    "errores": "With errors",
+    "omitidos": "Not changed because something varied since the preview",
+    "nombre": "Name",
+    "documento": "Document",
+    "global": "Global score",
+    "observacion": "Note",
+    "inscripcion": "Enrolment",
+    "aviso": "Lowering the minimum score later does not bring anyone back: whoever becomes Not admitted stays so.",
+    "ver_vista_previa": "Preview",
+    "confirmar": "Confirm: set {{cantidad}} to Not admitted",
+    "cerrar": "Close",
+    "motivo": {
+      "sin_criterio": "The program has no state exam criterion in this period.",
+      "varios_criterios": "The program has more than one state exam criterion.",
+      "sin_minimo": "The state exam criterion has no minimum score.",
+      "minimo_fuera_de_rango": "The stored minimum score ({{minimo}}) is not between 1 and 500.",
+      "minimo_cambio": "The minimum score changed since the preview. It is now {{minimo}}: preview again."
+    },
+    "detalle": {
+      "sin_icfes": "No ICFES evaluation",
+      "sin_global": "The ICFES evaluation has no global score",
+      "global_ilegible": "The stored global score is not valid",
+      "no_estaba_en_la_vista_previa": "Was not in the preview",
+      "cambio_desde_la_vista_previa": "Their status or score changed",
+      "no_se_pudo_leer_la_evaluacion": "Their evaluation could not be read",
+      "no_se_pudo_guardar": "Could not be saved; check their status"
+    }
   }
 }

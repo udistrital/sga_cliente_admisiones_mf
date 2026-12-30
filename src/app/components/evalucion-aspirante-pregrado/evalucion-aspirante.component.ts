@@ -17,6 +17,7 @@ import { EvaluacionInscripcionService } from 'src/app/services/evaluacion_inscri
 import { OikosService } from 'src/app/services/oikos.service';
 import { MatSort } from '@angular/material/sort';
 import { TerceroMidService } from 'src/app/services/sga_tercero_mid.service';
+import { cuerpoAplicar, cuerpoVistaPrevia, leerResultado, puedeAplicar, ResultadoPuntajeMinimo } from './puntaje-minimo.util';
 
 
 
@@ -39,6 +40,9 @@ export class EvalucionAspirantePregradoComponent {
   get periodoId(): number { return Number(this.periodo?.Id ?? this.periodo) || 0; }
   descargando = false;
   actualizandoPuntaje = false;
+  vistaPuntaje: ResultadoPuntajeMinimo | null = null;
+  readonly columnasPuntaje = ['nombre', 'documento', 'global', 'detalle'];
+  get puedeAplicarPuntaje(): boolean { return this.puedeFiltrar && puedeAplicar(this.vistaPuntaje); }
   get puedeEvaluar(): boolean { return this.puedeConsultar && this.acceso.permite('guardar_evaluacion_aspirantes_pregrado'); }
   get puedeFiltrar(): boolean { return this.puedeConsultar && this.acceso.permite('filtrar_aspirantes_puntaje_minimo'); }
   @ViewChild('paginator1') paginator1!: MatPaginator;
@@ -209,6 +213,7 @@ export class EvalucionAspirantePregradoComponent {
       || this.loading || this.actualizandoPuntaje || !this.proyectoPermitido(id)) return;
     this.loading = true;
     this.selectedcurricular = id;
+    this.vistaPuntaje = null;
     await this.cargarPeriodo();
     this.viewVariablesPuntajeMinimo = true;
     this.loading = false;
@@ -216,33 +221,38 @@ export class EvalucionAspirantePregradoComponent {
 
   async realizarBusquedaPuntajeMinimo() {
     if (!this.puedeFiltrar || !this.periodoId || !this.selectedcurricular || this.actualizandoPuntaje) return;
-    const body = {
-      proyecto: this.selectedcurricular + "",
-      periodo: String(this.periodoId)
-    }
-    try { await this.actualizarAspirantes(body); } catch { /* El método de guardado informa el error. */ }
+    this.vistaPuntaje = null;
+    await this.enviarPuntajeMinimo(cuerpoVistaPrevia(this.selectedcurricular, this.periodoId));
   }
 
-  actualizarAspirantes(body: any) {
+  async aplicarPuntajeMinimo() {
+    if (!this.puedeAplicarPuntaje || this.actualizandoPuntaje) return;
+    await this.enviarPuntajeMinimo(cuerpoAplicar(this.selectedcurricular!, this.periodoId, this.vistaPuntaje!));
+  }
+
+  cerrarPuntajeMinimo() {
+    this.vistaPuntaje = null;
+    this.viewVariablesPuntajeMinimo = false;
+  }
+
+  private enviarPuntajeMinimo(body: { proyecto: string, periodo: string }): Promise<void> {
     if (!this.acceso.validar('ver_evaluacion_aspirantes_pregrado') || !this.acceso.validar('filtrar_aspirantes_puntaje_minimo')
-      || this.actualizandoPuntaje || !this.periodoId || !this.selectedcurricular
-      || !this.proyectoPermitido(this.selectedcurricular)
-      || Number(body.periodo) !== this.periodoId || Number(body.proyecto) !== this.selectedcurricular) return Promise.resolve();
+      || !this.proyectoPermitido(this.selectedcurricular!)) return Promise.resolve();
     this.actualizandoPuntaje = true;
-    return new Promise((resolve, reject) => {
-      this.sgaMidAdmisiones.put(`admision/puntaje-minimo`, body)
-        .pipe(finalize(() => { this.actualizandoPuntaje = false; })).subscribe((res: any) => {
-          if (!this.puedeFiltrar) { resolve(res); return; }
-          this.viewVariablesPuntajeMinimo = false;
-          this.popUpManager.showAlert(this.translate.instant('admision.actualizacion_aspirantes_puntaje_minimo'), this.translate.instant('admision.exito_actualizar_aspirantes'))
-          resolve(res)
-        },
-          (error: any) => {
-            this.popUpManager.showErrorAlert(this.translate.instant('admision.error_actualizar_aspirantes'));
-            this.loading = false;
-            console.error(error);
-            reject([]);
-          });
+    const fallo = (error: any) => {
+      this.vistaPuntaje = null;
+      this.popUpManager.showErrorAlert(this.translate.instant('admision.error_actualizar_aspirantes'));
+      console.error(error);
+    };
+    return new Promise(resolve => {
+      this.sgaMidAdmisiones.put('admision/puntaje-minimo', body)
+        .pipe(finalize(() => { this.actualizandoPuntaje = false; resolve(); }))
+        .subscribe((res: any) => {
+          // si entretanto se cambió de programa o de periodo, la respuesta ya no corresponde a lo que se ve
+          if (!this.puedeFiltrar || Number(body.proyecto) !== this.selectedcurricular || Number(body.periodo) !== this.periodoId) return;
+          const resultado = leerResultado(res);
+          if (resultado) { this.vistaPuntaje = resultado; } else { fallo(res); }
+        }, fallo);
     });
   }
 

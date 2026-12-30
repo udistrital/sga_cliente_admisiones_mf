@@ -3093,5 +3093,43 @@
     "pin": "Recibos denerados (PIN)",
     "alerta": "Aspirante, recuerde que solo podra generar hasta 3 recibos en estado pendiente de pago, si desea generar otra inscripcion a otro proyecto debera pagar al menos uno de los recibos generados",
     "periodo_inscrito": "Periodo inscrito"
+  },
+  "puntajeMinimo": {
+    "vista_previa": "Vista previa: todavía no se ha cambiado nada",
+    "resultado": "Resultado aplicado",
+    "sin_cambios": "No se cambia a nadie.",
+    "minimo_usado": "Puntaje global mínimo usado",
+    "revisados": "Inscritos revisados",
+    "conservan": "Alcanzan el mínimo y conservan su estado",
+    "pasaran": "Pasarán a No admitido",
+    "pasaron": "Pasaron a No admitido",
+    "pendientes": "Pendientes (sin puntaje global, conservan su estado)",
+    "errores": "Con error",
+    "omitidos": "No se cambiaron porque algo varió desde la vista previa",
+    "nombre": "Nombre",
+    "documento": "Documento",
+    "global": "Puntaje global",
+    "observacion": "Observación",
+    "inscripcion": "Inscripción",
+    "aviso": "Bajar el puntaje mínimo después no devuelve a nadie: quien pase a No admitido se queda así.",
+    "ver_vista_previa": "Ver vista previa",
+    "confirmar": "Confirmar: pasar {{cantidad}} a No admitido",
+    "cerrar": "Cerrar",
+    "motivo": {
+      "sin_criterio": "El programa no tiene en este periodo un criterio de examen de Estado.",
+      "varios_criterios": "El programa tiene más de un criterio de examen de Estado.",
+      "sin_minimo": "El criterio del examen de Estado no tiene puntaje mínimo.",
+      "minimo_fuera_de_rango": "El puntaje mínimo guardado ({{minimo}}) no está entre 1 y 500.",
+      "minimo_cambio": "El puntaje mínimo cambió desde la vista previa. Ahora es {{minimo}}: vuelva a ver la vista previa."
+    },
+    "detalle": {
+      "sin_icfes": "Sin evaluación del ICFES",
+      "sin_global": "La evaluación del ICFES no tiene puntaje global",
+      "global_ilegible": "El puntaje global guardado no es válido",
+      "no_estaba_en_la_vista_previa": "No estaba en la vista previa",
+      "cambio_desde_la_vista_previa": "Cambió su estado o su puntaje",
+      "no_se_pudo_leer_la_evaluacion": "No se pudo leer su evaluación",
+      "no_se_pudo_guardar": "No se pudo guardar; revise su estado"
+    }
   }
 }
