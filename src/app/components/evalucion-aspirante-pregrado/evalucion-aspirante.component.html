@@ -143,24 +143,79 @@
   </mat-card>
 }
 @if (viewVariablesPuntajeMinimo) {
-  <mat-card>
-    <mat-card-header>
-      <mat-card-title>{{"evaluacionPregrado.variables" | translate}}</mat-card-title>
-    </mat-card-header>
+  <mat-card class="panel-puntaje">
     <mat-card-content>
-      <mat-form-field>
+      <h2 class="panel-titulo">{{ 'puntajeMinimo.titulo' | translate }}
+        <span class="panel-programa">{{ nombrePrograma }}</span></h2>
+      <mat-form-field subscriptSizing="dynamic">
         <mat-label>{{ 'evaluacionPregrado.periodo' | translate }}:</mat-label>
-        <mat-select [(ngModel)]="periodo" [disabled]='false' [formControl]="periodoControl">
+        <mat-select [(ngModel)]="periodo" [disabled]='actualizandoPuntaje' [formControl]="periodoControl"
+          (selectionChange)="vistaPuntaje = null">
           <mat-option>--{{ 'GLOBAL.seleccionar' | translate }}--</mat-option>
           @for (item of periodos; track item) {
             <mat-option [value]="item.Id">{{ item.Nombre }}</mat-option>
           }
         </mat-select>
       </mat-form-field>
+      @if (vistaPuntaje) {
+        @if (vistaPuntaje.Motivos?.length) {
+          <div class="alert warning" role="status">
+            @for (motivo of vistaPuntaje.Motivos; track motivo) {
+              <p>{{ 'puntajeMinimo.motivo.' + motivo | translate: { minimo: vistaPuntaje.Minimo, periodo: nombrePeriodo } }}</p>
+            }
+          </div>
+        } @else {
+          <h3>{{ (vistaPuntaje.Aplicado ? 'puntajeMinimo.resultado' : 'puntajeMinimo.vista_previa') | translate }}</h3>
+          <div class="cifras">
+            @for (cifra of cifras; track cifra.etiqueta) {
+              <div class="cifra">
+                <span>{{ cifra.etiqueta | translate }}</span>
+                <span class="cifra-valor">{{ cifra.valor }}</span>
+              </div>
+            }
+          </div>
+          @for (grupo of grupos; track grupo.titulo) {
+            <section>
+              <h4>{{ grupo.titulo | translate }}</h4>
+              <div class="tabla-scroll">
+                <table mat-table [dataSource]="grupo.filas">
+                  <ng-container matColumnDef="nombre">
+                    <th mat-header-cell *matHeaderCellDef>{{ 'puntajeMinimo.nombre' | translate }}</th>
+                    <td mat-cell *matCellDef="let row">{{ row.Nombre || ('puntajeMinimo.inscripcion' | translate) + ' ' + row.InscripcionId }}</td>
+                  </ng-container>
+                  <ng-container matColumnDef="documento">
+                    <th mat-header-cell *matHeaderCellDef>{{ 'puntajeMinimo.documento' | translate }}</th>
+                    <td mat-cell *matCellDef="let row">{{ row.Documento }}</td>
+                  </ng-container>
+                  <ng-container matColumnDef="global">
+                    <th mat-header-cell *matHeaderCellDef>{{ 'puntajeMinimo.global' | translate }}</th>
+                    <td mat-cell *matCellDef="let row">{{ row.Global ?? '—' }}</td>
+                  </ng-container>
+                  <ng-container matColumnDef="detalle">
+                    <th mat-header-cell *matHeaderCellDef>{{ 'puntajeMinimo.observacion' | translate }}</th>
+                    <td mat-cell *matCellDef="let row">{{ row.Detalle ? ('puntajeMinimo.detalle.' + row.Detalle | translate) : '' }}</td>
+                  </ng-container>
+                  <tr mat-header-row *matHeaderRowDef="grupo.columnas"></tr>
+                  <tr mat-row *matRowDef="let row; columns: grupo.columnas;"></tr>
+                </table>
+              </div>
+            </section>
+          }
+          @if (puedeAplicarPuntaje) {
+            <p class="alert warning" role="alert"><strong>{{ 'puntajeMinimo.aviso' | translate }}</strong></p>
+          }
+        }
+      }
+      <div class="fila-acciones">
+        <button mat-flat-button color="primary" type="button" [disabled]="!puedeFiltrar || loading || actualizandoPuntaje || !periodoId"
+          (click)="realizarBusquedaPuntajeMinimo()">{{ 'puntajeMinimo.ver_vista_previa' | translate }}</button>
+        @if (puedeAplicarPuntaje) {
+          <button mat-flat-button color="warn" type="button" [disabled]="actualizandoPuntaje" (click)="aplicarPuntajeMinimo()">
+            {{ 'puntajeMinimo.confirmar' | translate: { cantidad: vistaPuntaje!.NoAdmitidos.length } }}</button>
+        }
+        <button mat-stroked-button type="button" [disabled]="actualizandoPuntaje" (click)="cerrarPuntajeMinimo()">{{ 'puntajeMinimo.cerrar' | translate }}</button>
+      </div>
     </mat-card-content>
-    <mat-card-actions class="boton-busqueda">
-      <button class="boton-primary" [disabled]="!puedeFiltrar || loading || actualizandoPuntaje || !periodoId" (click)="realizarBusquedaPuntajeMinimo()">{{ 'GLOBAL.continuar' | translate }}</button>
-    </mat-card-actions>
   </mat-card>
 }
 @if (viewVariables) {
@@ -225,15 +280,15 @@
         <legend><strong>{{'evaluacionPregrado.criterios' | translate}}</strong> </legend>
         <br><br>
       </div>
-      <div class="row-layout contenedor-criterios" style="margin-bottom: 20px;" id="info_basica">
-        @for (criterios of selectCriterio; track criterios) {
-          <mat-card class="exp-card">
-            <mat-card-header>{{ 'evaluacionPregrado.criterio' | translate }}
-            {{criterios.Nombre}}</mat-card-header>
-            <mat-card-content class="folder-icon">
-              <mat-icon fontIcon="folder" class="folder-icon"></mat-icon>
-            </mat-card-content>
-          </mat-card>
+      <div class="contenedor-criterios" style="margin-bottom: 20px;" id="info_basica">
+        @for (criterio of selectCriterio; track criterio) {
+          <button type="button" class="tarjeta-criterio" [disabled]="!puedeEvaluar || loading"
+            (click)="ModuloevaluarAspirante(criterio.Nombre)">
+            <span>{{ 'evaluacionPregrado.criterio' | translate }} {{ criterio.Nombre }}</span>
+            <mat-icon fontIcon="folder" aria-hidden="true"></mat-icon>
+            <span class="tarjeta-accion">{{ 'evaluacionPregrado.abrir_evaluacion' | translate }}
+              <mat-icon fontIcon="arrow_forward" aria-hidden="true"></mat-icon></span>
+          </button>
         }
       </div>
     </mat-card-content>
@@ -261,15 +316,12 @@
                     <ng-container [matColumnDef]="column">
                       <th mat-header-cell *matHeaderCellDef mat-sort-header>{{ column }}</th>
                       <td mat-cell *matCellDef="let element">
-                        @if (element[column] != "") {
+                        @if (muestraEvaluar(element, column)) {
+                          <button type="button" class="boton-primary" [disabled]="!puedeEvaluar || loading"
+                            (click)="ModuloevaluarAspirante(column)">{{ 'evaluacionPregrado.evaluar_criterio' | translate }}</button>
+                        } @else {
                           <span>{{ element[column] }}</span>
                         }
-                        @if (element[column] == "") {
-                          <span> <button class="boton-primary" [disabled]="!puedeEvaluar || loading"
-                            (click)="ModuloevaluarAspirante(column)">{{ 'evaluacionPregrado.evaluar_criterio' | translate
-                          }}</button>
-                        </span>
-                      }
                     </td>
                   </ng-container>
                 }

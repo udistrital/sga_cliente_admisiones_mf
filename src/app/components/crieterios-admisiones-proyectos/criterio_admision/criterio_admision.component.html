@@ -28,15 +28,12 @@
           <h3>{{ "admision.parametrizacion_puntaje" | translate }}</h3>
           <mat-form-field class="form-field">
             <mat-label>{{ "admision.valor_minimo" | translate }}</mat-label>
-            <input [readonly]="!acceso.permite('asignar_criterios_admision')" matInput [(ngModel)]="valorMinimo" required pattern="^[1-9][0-9]*$" />
-            @if (Campo2Control.hasError('required')) {
+            <input [readonly]="!acceso.permite('asignar_criterios_admision')" matInput [(ngModel)]="valorMinimo"
+              [errorStateMatcher]="minimoErrorMatcher" inputmode="numeric" />
+            <mat-hint>{{ "admision.puntaje_minimo_ayuda" | translate }}</mat-hint>
+            @if (!puntajeMinimoValido) {
               <mat-error>
-                {{ "admision.erro_selec_criterio" | translate }}
-              </mat-error>
-            }
-            @if (Campo2Control.hasError('pattern')) {
-              <mat-error>
-                {{ "admision.erro_valor_minimo" | translate }}
+                {{ "admision.erro_puntaje_minimo" | translate }}
               </mat-error>
             }
           </mat-form-field>
@@ -124,7 +121,7 @@
               <div style="text-align: center; margin: 0 auto">
                 @if (acceso.permite('asignar_criterios_admision')) {
                   <button mat-flat-button color="accent" type="button" (click)="guardar()"
-                  [disabled]="calcularPorcentaje() !== 100">
+                  [disabled]="calcularPorcentaje() !== 100 || (criterioEsExamenEstado && !puntajeMinimoValido)">
                   {{ "GLOBAL.guardar" | translate }}
                 </button>
                 }

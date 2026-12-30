@@ -79,23 +79,28 @@ export class TablaCriteriosEstudiantesComponent implements OnInit {
     );
   }
 
+  /** Sin dato: en pregrado la celda va vacía; posgrado sigue mostrando el guion. */
+  private get sinDato(): string {
+    return this.nivel === 1 ? '' : '-';
+  }
+
   getNota(evaluacion: any, criterioId: number): number | string {
     if (!evaluacion || !evaluacion.criterios) {
-        return '-';
+        return this.sinDato;
     }
     const criterioEvaluacion = evaluacion.criterios.find((c: any) => c.criterioId === criterioId);
-    return criterioEvaluacion ? (criterioEvaluacion.NotaRequisito * 100)/criterioEvaluacion.porcentajeGeneral : '-';
+    return criterioEvaluacion ? (criterioEvaluacion.NotaRequisito * 100)/criterioEvaluacion.porcentajeGeneral : this.sinDato;
   }
 
   getAsistencia(evaluacion: any, criterioId: number): string {
     if (!evaluacion || !evaluacion.criterios) {
-        return '-';
+        return this.sinDato;
     }
     const criterioEvaluacion = evaluacion.criterios.find((c: any) => c.criterioId === criterioId);
     if (criterioEvaluacion && 'asistencia' in criterioEvaluacion) {
         return criterioEvaluacion.asistencia ? this.translate.instant('admision.si') : this.translate.instant('admision.no');
     }
-    return '-';
+    return this.sinDato;
   }
 
   onPageSizeChange(event: any): void {

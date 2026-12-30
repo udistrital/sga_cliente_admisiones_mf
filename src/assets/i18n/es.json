@@ -1662,6 +1662,8 @@
     "valor_minimo": "Valor mínimo:",
     "vigencia_anios": "Vigencia (años)",
     "vigencia_ayuda": "0 o vacío = sin límite",
+    "puntaje_minimo_ayuda": "0 o vacío = sin mínimo",
+    "erro_puntaje_minimo": "Escriba un número entero entre 0 y 500",
     "erro_vigencia": "Ingrese un número entero de años (0 o vacío = sin límite)",
     "listar_aspirantes_proyecto": "Listar aspirantes de proyectos activos",
     "proyecto_sin_aspirantes": "Este proyecto no cuenta con aspirantes",
@@ -2987,6 +2989,7 @@
     "nodata": "No se encontraron históricos"
   },
   "evaluacionPregrado": {
+      "abrir_evaluacion": "Abrir la evaluación",
       "sin_datos_tercero": "(sin datos del tercero)",
       "sin_datos_tercero_titulo": "Aspirantes sin datos del tercero",
       "sin_datos_tercero_aviso": "No se pudo obtener los datos de {{n}} aspirante(s) (persona: {{personas}}). Se muestran sin nombre; sus notas sí se consultan.",
@@ -3090,5 +3093,57 @@
     "pin": "Recibos denerados (PIN)",
     "alerta": "Aspirante, recuerde que solo podra generar hasta 3 recibos en estado pendiente de pago, si desea generar otra inscripcion a otro proyecto debera pagar al menos uno de los recibos generados",
     "periodo_inscrito": "Periodo inscrito"
+  },
+  "puntajeMinimo": {
+    "titulo": "Filtro de puntaje mínimo",
+    "vista_previa": "Vista previa: todavía no se ha cambiado nada",
+    "resultado": "Resultado aplicado",
+    "minimo_usado": "Puntaje global mínimo usado",
+    "revisados": "Inscritos revisados",
+    "conservan": "Alcanzan el mínimo y conservan su estado",
+    "pasaran": "Pasarán a No admitido",
+    "pasaron": "Pasaron a No admitido",
+    "pendientes": "Pendientes (sin puntaje global, conservan su estado)",
+    "errores": "Con error",
+    "omitidos": "No se cambiaron porque algo varió desde la vista previa",
+    "nombre": "Nombre",
+    "documento": "Documento",
+    "global": "Puntaje global",
+    "observacion": "Observación",
+    "inscripcion": "Inscripción",
+    "aviso": "Bajar el puntaje mínimo después no devuelve a nadie: quien pase a No admitido se queda así.",
+    "ver_vista_previa": "Ver vista previa",
+    "confirmar": "Confirmar: pasar {{cantidad}} a No admitido",
+    "cerrar": "Cerrar",
+    "motivo": {
+      "sin_criterio": "Este programa no tiene un criterio de examen de Estado en {{periodo}}. Configúralo en Criterios de admisión.",
+      "varios_criterios": "Este programa tiene más de un criterio de examen de Estado en {{periodo}}. Deja solo uno en Criterios de admisión.",
+      "sin_minimo": "Este programa no tiene un puntaje mínimo configurado en {{periodo}}. Configúralo en Criterios de admisión.",
+      "minimo_fuera_de_rango": "El puntaje mínimo de este programa en {{periodo}} ({{minimo}}) no está entre 1 y 500. Corrígelo en Criterios de admisión.",
+      "minimo_cambio": "El puntaje mínimo cambió desde la vista previa. Ahora es {{minimo}}: vuelva a ver la vista previa.",
+      "sin_inscritos": "No hay aspirantes en estado Inscrito en este periodo."
+    },
+    "detalle": {
+      "sin_icfes": "Sin evaluación del ICFES",
+      "sin_global": "La evaluación del ICFES no tiene puntaje global",
+      "global_ilegible": "El puntaje global guardado no es válido",
+      "no_estaba_en_la_vista_previa": "No estaba en la vista previa",
+      "cambio_desde_la_vista_previa": "Cambió su estado o su puntaje",
+      "no_se_pudo_comprobar": "No se pudo comprobar si quedó guardado; vuelva a ver la vista previa",
+      "cambio_el_tipo_de_cupo": "Se guardó, pero cambió su tipo de cupo; avise a soporte",
+      "no_se_pudo_guardar": "No se pudo guardar; revise su estado"
+    }
+  },
+  "resumenCalculo": {
+    "titulo": "Aspirantes sin nota final",
+    "aviso": "Calculados: {{calculados}}. Sin calcular: {{faltantes}}.",
+    "motivo": {
+      "sin_inscripcion": "no tiene inscripción activa",
+      "sin_evaluacion": "no tiene ninguna evaluación",
+      "faltan_criterios": "le falta evaluar:",
+      "no_se_pudo_guardar": "no se pudo guardar; vuelva a calcular",
+      "no_se_pudo_comprobar": "se envió, pero no se pudo comprobar; vuelva a calcular",
+      "cambio_el_tipo_de_cupo": "se guardó, pero cambió su tipo de cupo; avise a soporte"
+    }
   }
 }
