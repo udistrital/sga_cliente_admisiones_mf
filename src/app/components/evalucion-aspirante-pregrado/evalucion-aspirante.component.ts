@@ -17,7 +17,7 @@ import { EvaluacionInscripcionService } from 'src/app/services/evaluacion_inscri
 import { OikosService } from 'src/app/services/oikos.service';
 import { MatSort } from '@angular/material/sort';
 import { TerceroMidService } from 'src/app/services/sga_tercero_mid.service';
-import { cuerpoAplicar, cuerpoVistaPrevia, leerResultado, puedeAplicar, ResultadoPuntajeMinimo } from './puntaje-minimo.util';
+import { cifrasDe, cuerpoAplicar, cuerpoVistaPrevia, gruposDe, leerResultado, puedeAplicar, ResultadoPuntajeMinimo } from './puntaje-minimo.util';
 
 
 
@@ -40,8 +40,18 @@ export class EvalucionAspirantePregradoComponent {
   get periodoId(): number { return Number(this.periodo?.Id ?? this.periodo) || 0; }
   descargando = false;
   actualizandoPuntaje = false;
-  vistaPuntaje: ResultadoPuntajeMinimo | null = null;
-  readonly columnasPuntaje = ['nombre', 'documento', 'global', 'detalle'];
+  private vista: ResultadoPuntajeMinimo | null = null;
+  cifras: ReturnType<typeof cifrasDe> = [];
+  grupos: ReturnType<typeof gruposDe> = [];
+  get vistaPuntaje(): ResultadoPuntajeMinimo | null { return this.vista; }
+  set vistaPuntaje(vista: ResultadoPuntajeMinimo | null) {
+    this.vista = vista;
+    this.cifras = vista && !vista.Motivo ? cifrasDe(vista) : [];
+    this.grupos = vista && !vista.Motivo ? gruposDe(vista) : [];
+  }
+  get nombrePrograma(): string {
+    return this.proyectosPregrado?.find(p => Number(p.Id) === Number(this.selectedcurricular))?.Nombre ?? '';
+  }
   get puedeAplicarPuntaje(): boolean { return this.puedeFiltrar && puedeAplicar(this.vistaPuntaje); }
   get puedeEvaluar(): boolean { return this.puedeConsultar && this.acceso.permite('guardar_evaluacion_aspirantes_pregrado'); }
   get puedeFiltrar(): boolean { return this.puedeConsultar && this.acceso.permite('filtrar_aspirantes_puntaje_minimo'); }

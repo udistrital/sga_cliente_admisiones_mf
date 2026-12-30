@@ -39,6 +39,32 @@ export function puedeAplicar(vista: ResultadoPuntajeMinimo | null): boolean {
   return !!vista && !vista.Aplicado && !vista.Motivo && vista.NoAdmitidos.length > 0;
 }
 
+/** Los conteos que se muestran en recuadros; errores y omitidos solo si los hay. */
+export function cifrasDe(vista: ResultadoPuntajeMinimo): { etiqueta: string, valor: number }[] {
+  const cifra = (clave: string, valor: number) => ({ etiqueta: 'puntajeMinimo.' + clave, valor });
+  return [
+    cifra('revisados', vista.Revisados),
+    cifra('conservan', vista.Conservan),
+    cifra(vista.Aplicado ? 'pasaron' : 'pasaran', vista.NoAdmitidos.length),
+    cifra('pendientes', vista.Pendientes.length),
+    ...(vista.Errores.length ? [cifra('errores', vista.Errores.length)] : []),
+    ...(vista.Omitidos.length ? [cifra('omitidos', vista.Omitidos.length)] : []),
+  ];
+}
+
+/** Una tabla por grupo con filas; la columna de observación solo aparece si alguna fila la tiene. */
+export function gruposDe(vista: ResultadoPuntajeMinimo) {
+  return [
+    { titulo: vista.Aplicado ? 'puntajeMinimo.pasaron' : 'puntajeMinimo.pasaran', filas: vista.NoAdmitidos },
+    { titulo: 'puntajeMinimo.pendientes', filas: vista.Pendientes },
+    { titulo: 'puntajeMinimo.errores', filas: vista.Errores },
+    { titulo: 'puntajeMinimo.omitidos', filas: vista.Omitidos },
+  ].filter(g => g.filas.length).map(g => ({
+    ...g,
+    columnas: ['nombre', 'documento', 'global', ...(g.filas.some(f => f.Detalle) ? ['detalle'] : [])],
+  }));
+}
+
 /** El resultado de la respuesta del MID; null si no tiene la forma esperada. */
 export function leerResultado(respuesta: any): ResultadoPuntajeMinimo | null {
   const data = respuesta?.Data;

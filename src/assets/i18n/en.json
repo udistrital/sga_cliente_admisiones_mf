@@ -2939,6 +2939,7 @@
     "solicitud_correos_error": "The institutional email request could not be sent. Try again."
   },
   "puntajeMinimo": {
+    "titulo": "Minimum score filter",
     "vista_previa": "Preview: nothing has been changed yet",
     "resultado": "Applied result",
     "sin_cambios": "Nobody is changed.",

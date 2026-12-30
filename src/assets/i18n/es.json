@@ -3095,6 +3095,7 @@
     "periodo_inscrito": "Periodo inscrito"
   },
   "puntajeMinimo": {
+    "titulo": "Filtro de puntaje mínimo",
     "vista_previa": "Vista previa: todavía no se ha cambiado nada",
     "resultado": "Resultado aplicado",
     "sin_cambios": "No se cambia a nadie.",

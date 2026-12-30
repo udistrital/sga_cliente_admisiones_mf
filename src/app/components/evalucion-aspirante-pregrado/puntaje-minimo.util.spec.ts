@@ -1,4 +1,4 @@
-import { cuerpoAplicar, cuerpoVistaPrevia, leerResultado, puedeAplicar, ResultadoPuntajeMinimo } from './puntaje-minimo.util';
+import { cifrasDe, gruposDe, cuerpoAplicar, cuerpoVistaPrevia, leerResultado, puedeAplicar, ResultadoPuntajeMinimo } from './puntaje-minimo.util';
 
 const persona = (id: number) => ({ InscripcionId: id, Nombre: 'PRUEBA', Documento: '1', Global: 200 });
 const vista = (cambios: Partial<ResultadoPuntajeMinimo> = {}): ResultadoPuntajeMinimo => ({
@@ -25,5 +25,15 @@ describe('puntaje-minimo.util', () => {
     for (const r of [null, [], { Success: false, Data: vista() }, { Success: true, Data: 'ok' }, { message: 'x' }]) {
       expect(leerResultado(r)).toBeNull();
     }
+  });
+
+  it('los recuadros muestran errores y omitidos solo si los hay', () => {
+    expect(cifrasDe(vista()).map(c => c.valor)).toEqual([3, 1, 2, 0]);
+    expect(cifrasDe(vista({ Aplicado: true, Errores: [persona(3)] })).map(c => c.etiqueta))
+      .toEqual(['revisados', 'conservan', 'pasaron', 'pendientes', 'errores'].map(c => 'puntajeMinimo.' + c));
+  });
+  it('la columna de observación solo sale en la tabla que tiene alguna', () => {
+    const grupos = gruposDe(vista({ Pendientes: [{ ...persona(3), Detalle: 'sin_icfes' }] }));
+    expect(grupos.map(g => g.columnas.includes('detalle'))).toEqual([false, true]);
   });
 });

@@ -126,3 +126,86 @@ mat-form-field {
       grid-template-columns: 1fr;
     }
 }
+
+// Filtro de puntaje mínimo: una sola tipografía y las secciones separadas
+.panel-puntaje {
+  margin-top: 20px;
+
+  &, *:not(mat-icon) {
+    font-family: "Open Sans", Roboto, Arial, sans-serif;
+    letter-spacing: normal;
+  }
+
+  mat-card-content {
+    display: flex;
+    flex-direction: column;
+    gap: 20px;
+    padding: 20px;
+    min-width: 0;
+  }
+
+  h2, h3, h4 { margin: 0; line-height: 1.4; }
+  h2 { font-size: 1.3rem; }
+  h3 { font-size: 1.1rem; }
+  h4 { font-size: 1rem; margin-bottom: 8px; }
+  .panel-programa { display: block; font-size: 1rem; font-weight: normal; }
+}
+
+.cifras {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+}
+
+.cifra {
+  display: inline-flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  border: 1px solid #333;
+  border-radius: 6px;
+  padding: 6px 16px;
+
+  .cifra-valor { font-weight: bold; }
+}
+
+.tabla-scroll {
+  overflow-x: auto;
+
+  table { width: 100%; }
+  th, td { padding-right: 16px; }
+}
+
+.alert.warning {
+  background-color: #fff3cd;
+  border: 1px solid #ffeeba;
+  color: #856404;
+  border-radius: 4px;
+  padding: 12px 16px;
+  margin: 0;
+}
+
+.fila-acciones {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px;
+
+  button {
+    height: 36px;
+    padding: 0 20px;
+    margin: 0;
+  }
+}
+
+@media (max-width: 600px) {
+  .cifras, .fila-acciones { flex-direction: column; align-items: stretch; }
+
+  .panel-puntaje mat-card-content { padding: 14px; }
+
+  // cuatro columnas caben sin desplazar: menos relleno y letra más pequeña
+  .tabla-scroll th, .tabla-scroll td {
+    padding: 4px 6px;
+    font-size: 0.8rem;
+  }
+}
