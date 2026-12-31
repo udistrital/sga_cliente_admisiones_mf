@@ -27,7 +27,10 @@ import { MatSort } from '@angular/material/sort';
     standalone: false
 })
 export class SelectDocumentoProyectoComponent implements OnInit {
-  readonly acceso: AccesoConfiguracionAdmision = inject(MAT_DIALOG_DATA, { optional: true })?.acceso ?? ACCESO_CONFIGURACION_DENEGADO;
+  private readonly datos = inject(MAT_DIALOG_DATA, { optional: true });
+  readonly acceso: AccesoConfiguracionAdmision = this.datos?.acceso ?? ACCESO_CONFIGURACION_DENEGADO;
+  private readonly tipoCupo: number | null = this.datos?.tipoCupo ?? null;
+  private readonly incluirSinCupo: boolean = this.datos?.incluirSinCupo ?? false;
 
   @ViewChild(MatPaginator) paginator!: MatPaginator;
   @ViewChild(MatSort) sort!: MatSort;
@@ -134,7 +137,7 @@ export class SelectDocumentoProyectoComponent implements OnInit {
             documentoNuevo.PeriodoId = parseInt(sessionStorage.getItem('PeriodoId')!, 10);
             documentoNuevo.ProgramaId = parseInt(sessionStorage.getItem('ProgramaAcademicoId')!, 10);
             documentoNuevo.TipoInscripcionId = parseInt(sessionStorage.getItem('TipoInscripcionId')!, 10);
-            documentoNuevo.TipoCupo = parseInt(sessionStorage.getItem('TipoCupo')!,10)
+            documentoNuevo.TipoCupo = this.tipoCupo;
             documentoNuevo.Obligatorio = true;
 
             content = Swal.getHtmlContainer();
@@ -216,7 +219,7 @@ export class SelectDocumentoProyectoComponent implements OnInit {
           documentoModificado.PeriodoId = parseInt(sessionStorage.getItem('PeriodoId')!, 10);
           documentoModificado.ProgramaId = parseInt(sessionStorage.getItem('ProgramaAcademicoId')!, 10);
           documentoModificado.TipoInscripcionId = parseInt(sessionStorage.getItem('TipoInscripcionId')!, 10);
-          documentoModificado.TipoCupo = parseInt(sessionStorage.getItem('TipoCupo')!,10)
+          documentoModificado.TipoCupo = event.data.TipoCupo;
           documentoModificado.Obligatorio = event.data.Obligatorio;
 
           this.inscripcionService.put('documento_programa', documentoModificado).subscribe((res: any) => {
@@ -269,7 +272,7 @@ export class SelectDocumentoProyectoComponent implements OnInit {
         documentoModificado.PeriodoId = parseInt(sessionStorage.getItem('PeriodoId')!, 10);
         documentoModificado.ProgramaId = parseInt(sessionStorage.getItem('ProgramaAcademicoId')!, 10);
         documentoModificado.TipoInscripcionId = parseInt(sessionStorage.getItem('TipoInscripcionId')!, 10);
-        documentoModificado.TipoCupo = parseInt(sessionStorage.getItem('TipoCupo')!,10)
+        documentoModificado.TipoCupo = documento.Data.TipoCupo;
         documentoModificado.Obligatorio = documento.value;
         this.inscripcionService.put('documento_programa', documentoModificado).subscribe((response:any) => {
           if (response.Type !== 'error') {
@@ -350,10 +353,11 @@ export class SelectDocumentoProyectoComponent implements OnInit {
             }, 300);
         }
         else {
-          response.forEach((documento: any) => {
+          response.filter((documento: any) => this.correspondeAlCupo(documento)).forEach((documento: any) => {
             documento.TipoDocumentoProgramaId.IdDocPrograma = documento.Id;
             documento.TipoDocumentoProgramaId.FechaPrograma = documento.FechaCreacion;
             documento.TipoDocumentoProgramaId.Obligatorio = documento.Obligatorio;
+            documento.TipoDocumentoProgramaId.TipoCupo = documento.TipoCupo;
             this.documento_proyecto.push(<TipoDocumentoPrograma>documento.TipoDocumentoProgramaId);
           });
           this.source = new MatTableDataSource(this.documento_proyecto);
@@ -368,6 +372,11 @@ export class SelectDocumentoProyectoComponent implements OnInit {
         this.popUpManager.showErrorToast(this.translate.instant('ERROR.general'));
       },
     );
+  }
+
+  private correspondeAlCupo(documento: any): boolean {
+    if (this.tipoCupo === null) return true;
+    return documento.TipoCupo ? Number(documento.TipoCupo) === this.tipoCupo : this.incluirSinCupo;
   }
 
   applyFilter(event: Event) {

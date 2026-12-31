@@ -6,7 +6,7 @@
 
     <section class="margin-y">
       <div class="form-grid2">
-        <app-filtros-programa [periodos]="periodos" [periodoInicial]="periodo" [nivelesPermitidos]="['POS']"
+        <app-filtros-programa [periodos]="periodos" [periodoInicial]="periodo" [nivelesPermitidos]="['POS', 'PRE']"
         (seleccion)="seleccionarPrograma($event)"></app-filtros-programa>
       </div>
 
@@ -37,6 +37,22 @@
               </mat-error>
             }
           </mat-form-field>
+
+          @if (esPregrado) {
+            <mat-form-field style="width: 100%">
+              <mat-label>{{ "documento_proyecto.aviso_tipo_cupo" | translate }}:</mat-label>
+              <mat-select [(ngModel)]="tipo_cupo" #TipoCupo="ngModel" required>
+                @for (item of tipos_cupo; track item.Id) {
+                  <mat-option [value]="item">{{ item.Nombre }}</mat-option>
+                }
+              </mat-select>
+              @if (TipoCupo.hasError('required')) {
+                <mat-error>
+                  {{ "documento_proyecto.error_selec_tipo_cupo" | translate }}
+                </mat-error>
+              }
+            </mat-form-field>
+          }
         </section>
 
         <!-- Tag de criterios -->
@@ -44,7 +60,7 @@
           <section
             class="container"
             >
-            @if (puedeVerDocumentos) {
+            @if (puedeVerDocumentos && (!esPregrado || tipo_cupo)) {
               <div id="info_basica">
                 <mat-card
                   class="exp-card"
@@ -63,7 +79,7 @@
             }
             <div
               id="info_basica"
-              *ngIf="puedeVerDescuentos"
+              *ngIf="puedeVerDescuentos && !esPregrado"
               >
               <mat-card
                 class="exp-card"

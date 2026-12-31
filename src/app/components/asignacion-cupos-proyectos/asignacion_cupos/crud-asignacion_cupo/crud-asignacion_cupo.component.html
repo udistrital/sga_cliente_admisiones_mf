@@ -40,21 +40,65 @@
           }
         </div>
         @if (totalCupos > 0) {
-          <section class="col-12 mt-20" aria-labelledby="titulo-maximos-especiales">
-            <h4 id="titulo-maximos-especiales" class="titulo-maximos">{{ 'cupos.maximo_especiales_titulo' | translate }}</h4>
-            <p>{{ 'cupos.maximo_especiales_aviso' | translate }}</p>
-            <dl class="maximos-especiales">
+          <section class="col-12 mt-20" aria-labelledby="titulo-distribucion-especiales">
+            <h4 id="titulo-distribucion-especiales" class="titulo-distribucion">{{ 'cupos.distribucion_especiales_titulo' | translate }}</h4>
+            <p>{{ 'cupos.distribucion_especiales_aviso' | translate }}</p>
+            <div class="distribucion-especiales">
               @for (categoria of maximosEspeciales; track categoria.clave) {
-                <div class="maximo-categoria">
-                  <dt>{{ categoria.etiqueta | translate }}</dt>
-                  <dd>{{ categoria.maximo }}</dd>
+                <div class="categoria-especial">
+                  <div>
+                    <span>{{ categoria.etiqueta | translate }}</span>
+                    <small class="maximo-categoria"
+                      [class.text-danger]="!esEspecialValido(categoria.clave, categoria.maximo)">
+                      {{ 'cupos.maximo_categoria' | translate: { cantidad: categoria.maximo } }}
+                    </small>
+                    @if (inscritosEspeciales[categoria.clave]; as inscritos) {
+                      <small class="inscritos-categoria">
+                        @if (!inscritos.tieneTipoCupo) {
+                          {{ 'cupos.categoria_sin_tipo_cupo' | translate }}
+                        } @else {
+                          {{ 'cupos.inscritos_categoria' | translate: { cantidad: inscritos.inscritos } }} ·
+                          @if (inscritos.tieneDocumento) {
+                            {{ 'cupos.inscritos_con_soporte' | translate: { cantidad: inscritos.conSoporte } }}
+                          } @else {
+                            {{ 'cupos.categoria_sin_documento' | translate }}
+                          }
+                        }
+                      </small>
+                    }
+                  </div>
+                  <mat-form-field class="cantidad-especial" subscriptSizing="dynamic">
+                    <input matInput type="number" min="0" [max]="categoria.maximo" step="1"
+                      [name]="'Especial' + categoria.clave"
+                      [(ngModel)]="distribucionEspeciales[categoria.clave]"
+                      (ngModelChange)="cambiarDistribucionEspeciales()"
+                      [readonly]="!puedeGuardar || loading"
+                      required
+                      [attr.aria-label]="categoria.etiqueta | translate">
+                  </mat-form-field>
                 </div>
               }
-              <div class="maximo-categoria maximo-total">
-                <dt>{{ 'cupos.maximo_especiales_total' | translate }}</dt>
-                <dd>{{ totalMaximoEspeciales }}</dd>
+            </div>
+            @if (cargandoInscritos) {
+              <p class="estado-inscritos" role="status">{{ 'GLOBAL.cargando' | translate }}</p>
+            }
+            @if (errorInscritos) {
+              <p class="estado-inscritos text-danger" role="alert">{{ 'cupos.error_inscritos_especiales' | translate }}</p>
+            }
+            @if (puedeGuardar && puedeProponerInscritos) {
+              <div class="actions-row">
+                <button mat-stroked-button color="accent" type="button" [disabled]="loading" (click)="proponerSegunInscritos()">
+                  {{ 'cupos.proponer_segun_inscritos' | translate }}
+                </button>
               </div>
-            </dl>
+            }
+            <div class="resumen-distribucion" aria-live="polite">
+              <p>{{ 'cupos.total_especiales' | translate }}: <strong>{{ totalEspeciales }}</strong></p>
+              <p>{{ 'cupos.total_ordinarios' | translate }}: <strong>{{ cuposOrdinarios }}</strong></p>
+            </div>
+            @if (especialesSuperanTotal) {
+              <small class="text-danger">{{ 'cupos.error_especiales_superan_total' | translate }}</small>
+            }
           </section>
         }
       }

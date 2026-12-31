@@ -83,21 +83,20 @@
   }
 }
 
-.titulo-maximos {
+.titulo-distribucion {
   margin: 0 0 8px;
   padding-left: 12px;
   border-left: 4px solid #03678f;
   color: #03678f;
 }
 
-.maximos-especiales {
+.distribucion-especiales {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(min(100%, 200px), 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 280px), 1fr));
   gap: 12px;
-  margin: 0;
 }
 
-.maximo-categoria {
+.categoria-especial {
   display: flex;
   justify-content: space-between;
   align-items: center;
@@ -105,24 +104,32 @@
   padding: 12px 16px;
   border-radius: 8px;
   background-color: #f0f6f9;
-
-  dt {
-    font-weight: 400;
-  }
-
-  dd {
-    margin: 0;
-    font-size: 18px;
-    font-weight: 600;
-    color: #02547c;
-  }
 }
 
-.maximo-total {
+.maximo-categoria,
+.inscritos-categoria {
+  display: block;
+}
+
+.estado-inscritos {
+  margin: 12px 0 0;
+}
+
+.cantidad-especial {
+  flex: 0 0 96px;
+}
+
+.resumen-distribucion {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 32px;
+  margin-top: 12px;
+  padding: 12px 16px;
+  border-radius: 8px;
   background-color: #03678f;
   color: white;
 
-  dd {
-    color: white;
+  p {
+    margin: 0;
   }
 }

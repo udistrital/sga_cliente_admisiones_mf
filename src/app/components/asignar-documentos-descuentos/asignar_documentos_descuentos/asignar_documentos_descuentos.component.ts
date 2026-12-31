@@ -23,6 +23,8 @@ import { RespFormat } from "src/app/models/respuesta/response-format";
 
 import { SeleccionPrograma } from 'src/app/models/proyecto_academico/filtros-programa.models';
 
+const TIPO_CUPO_NORMAL = 'TC_N';
+
 @Component({
     selector: "ngx-asignar_documentos_descuentos",
     templateUrl: "./asignar_documentos_descuentos.component.html",
@@ -51,7 +53,9 @@ export class AsignarDocumentosDescuentosComponent implements OnInit {
   facultad: any;
   facultades: any[] = [];
 
-  tipo_cupo: any;
+  tipo_cupo: any = null;
+  tipos_cupo: any[] = [];
+  esPregrado: boolean = false;
 
   CampoControl = new FormControl({ value: null, disabled: true }, [Validators.required]);
   Campo1Control = new FormControl({ value: null, disabled: true }, [Validators.required]);
@@ -82,6 +86,7 @@ export class AsignarDocumentosDescuentosComponent implements OnInit {
   async ngOnInit() {
     try {
       this.loadingGlobal = true;
+      this.cargarTiposCupo();
       await this.cargarPeriodo();
       await this.loadLevel();
       this.updateNextSelectAvailability();
@@ -124,6 +129,31 @@ export class AsignarDocumentosDescuentosComponent implements OnInit {
     });
   }
 
+  cargarTiposCupo() {
+    this.parametrosService
+      .get('parametro?query=Activo:true,TipoParametroId.CodigoAbreviacion:TIP_CUP&limit=0')
+      .subscribe({
+        next: (res: any) => {
+          this.tipos_cupo = (Array.isArray(res?.Data) ? res.Data : [])
+            .filter((tipo: any) => tipo?.Id)
+            .map((tipo: any) => ({ ...tipo, Nombre: String(tipo.Nombre).trim() }))
+            .sort((a: any, b: any) => a.Nombre.localeCompare(b.Nombre));
+          this.seleccionarCupoNormal();
+        },
+        error: () => {
+          this.popUpManager.showErrorToast(this.translate.instant('documento_proyecto.error_tipos_cupo'));
+        },
+      });
+  }
+
+  private seleccionarCupoNormal() {
+    this.tipo_cupo = this.tipos_cupo.find((tipo: any) => this.esCupoNormal(tipo)) ?? null;
+  }
+
+  private esCupoNormal(tipo: any): boolean {
+    return String(tipo?.CodigoAbreviacion).trim() === TIPO_CUPO_NORMAL;
+  }
+
   private revisionFiltros = 0;
 
   seleccionarPrograma(seleccion: SeleccionPrograma) {
@@ -132,6 +162,8 @@ export class AsignarDocumentosDescuentosComponent implements OnInit {
     this.periodo = seleccion.periodo;
     this.selectPeriodo();
     this.selectednivel = seleccion.nivel?.Id;
+    this.esPregrado = String(seleccion.nivel?.CodigoAbreviacion ?? '').trim().toUpperCase() === 'PRE';
+    this.seleccionarCupoNormal();
     this.facultad = seleccion.facultad?.Id;
     this.proyectos_selected = seleccion.programa?.Id;
     this.proyectos = seleccion.programa ? [seleccion.programa] : [];
@@ -398,8 +430,9 @@ export class AsignarDocumentosDescuentosComponent implements OnInit {
     this.tipo_inscripcion_selected = null;
     sessionStorage.setItem("TipoInscripcionId", "");
     if (!Number.isNaN(this.selectednivel)) {
+      const filtroTipo = this.esPregrado ? `NivelId:${this.selectednivel}` : 'CodigoAbreviacion:NUEPOS';
       this.inscripcionService
-        .get("tipo_inscripcion?query=Activo:true,CodigoAbreviacion:NUEPOS&limit=0")
+        .get(`tipo_inscripcion?query=Activo:true,${filtroTipo}&limit=0`)
         .subscribe(
           (response: any) => {
             if (revision !== this.revisionFiltros) { return; }
@@ -438,12 +471,18 @@ export class AsignarDocumentosDescuentosComponent implements OnInit {
     sessionStorage.setItem('ProgramaAcademicoId', this.proyectos_selected)
     sessionStorage.setItem('PeriodoId', this.periodo.Id)
     sessionStorage.setItem('TipoInscripcionId', this.tipo_inscripcion_selected)
-    sessionStorage.setItem('TipoCupo', this.tipo_cupo)
   }
 
   openSelectDocumentoProyectoComponent() {
     if (!this.acceso.validar('ver_documentos_admision')) return;
-    this.dialogService.open(SelectDocumentoProyectoComponent, { data: { acceso: this.acceso } });
+    if (this.esPregrado && !this.tipo_cupo) return;
+    this.dialogService.open(SelectDocumentoProyectoComponent, {
+      data: {
+        acceso: this.acceso,
+        tipoCupo: this.esPregrado ? this.tipo_cupo.Id : null,
+        incluirSinCupo: this.esPregrado && this.esCupoNormal(this.tipo_cupo),
+      },
+    });
   }
 
   openSelectDescuentoProyectoComponent() {

@@ -7,6 +7,6 @@ export class DocumentoPrograma {
   TipoDocumentoProgramaId!: TipoDocumentoPrograma;
   FechaCreacion!: Date;
   TipoInscripcionId!: number;
-  TipoCupo!: number;
+  TipoCupo!: number | null;
   Obligatorio!: boolean;
 }

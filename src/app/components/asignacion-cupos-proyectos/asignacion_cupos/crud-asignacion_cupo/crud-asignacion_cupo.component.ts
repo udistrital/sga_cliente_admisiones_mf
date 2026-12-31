@@ -13,17 +13,27 @@ import { TranslateService } from '@ngx-translate/core';
 import { SgaAdmisionesMid } from 'src/app/services/sga_admisiones_mid.service';
 import { catchError, EMPTY, finalize, firstValueFrom, switchMap, tap } from 'rxjs';
 import { EvaluacionInscripcionService } from 'src/app/services/evaluacion_inscripcion.service';
+import { ParametrosService } from 'src/app/services/parametros.service';
 
 const CUPOS_POR_BLOQUE = 40;
 
+const ESTADO_INSCRIPCION_SOLICITADA = 'INSCSOL';
+
 const CATEGORIAS_ESPECIALES = [
-  { clave: 'ComunidadesIndiginas', etiqueta: 'cupos.comunidades_indigenas', cantidad: 2, porBloque: true },
-  { clave: 'ComunidadesNegras', etiqueta: 'cupos.comunidades_negras', cantidad: 2, porBloque: true },
-  { clave: 'DesplazadosVictimasConflicto', etiqueta: 'cupos.desplazados_victimas', cantidad: 1, porBloque: true },
-  { clave: 'MejorBachiller', etiqueta: 'cupos.mejor_bachiller', cantidad: 1, porBloque: true },
-  { clave: 'Ley1084', etiqueta: 'cupos.ley_1084', cantidad: 1, porBloque: false },
-  { clave: 'ProgramaReincorporacion', etiqueta: 'cupos.reincorporacion', cantidad: 1, porBloque: false },
+  { clave: 'ComunidadesIndiginas', codigo: 'TC_CI', etiqueta: 'cupos.comunidades_indigenas', cantidad: 2, porBloque: true },
+  { clave: 'ComunidadesNegras', codigo: 'TC_CN', etiqueta: 'cupos.comunidades_negras', cantidad: 2, porBloque: true },
+  { clave: 'DesplazadosVictimasConflicto', codigo: 'TC_DV', etiqueta: 'cupos.desplazados_victimas', cantidad: 1, porBloque: true },
+  { clave: 'MejorBachiller', codigo: 'TC_MB', etiqueta: 'cupos.mejor_bachiller', cantidad: 1, porBloque: true },
+  { clave: 'Ley1084', codigo: 'TC_LEY1084', etiqueta: 'cupos.ley_1084', cantidad: 1, porBloque: false },
+  { clave: 'ProgramaReincorporacion', codigo: 'TC_REINC', etiqueta: 'cupos.reincorporacion', cantidad: 1, porBloque: false },
 ];
+
+interface InscritosCategoria {
+  tieneTipoCupo: boolean;
+  tieneDocumento: boolean;
+  inscritos: number;
+  conSoporte: number;
+}
 
 @Component({
     selector: "crud-asignacion-cupo",
@@ -119,6 +129,12 @@ export class CrudAsignacionCupoComponent implements AfterViewInit {
   };
   errors: any = {};
   opcionadosDefinidos: boolean = false;
+  distribucionEspeciales: Record<string, number | null> = {};
+  distribucionAjustada: boolean = false;
+  inscritosEspeciales: Record<string, InscritosCategoria> = {};
+  cargandoInscritos: boolean = false;
+  errorInscritos: boolean = false;
+  private revisionInscritos: number = 0;
 
   get totalCupos(): number {
     const total = Number(this.formModel.CuposAsignados);
@@ -139,14 +155,135 @@ export class CrudAsignacionCupoComponent implements AfterViewInit {
     }));
   }
 
-  get totalMaximoEspeciales(): number {
-    return this.maximosEspeciales.reduce((suma, categoria) => suma + categoria.maximo, 0);
+  get totalEspeciales(): number {
+    return CATEGORIAS_ESPECIALES.reduce((suma, { clave }) => suma + Number(this.distribucionEspeciales[clave] ?? 0), 0);
+  }
+
+  get cuposOrdinarios(): number {
+    return Math.max(this.totalCupos - this.totalEspeciales, 0);
+  }
+
+  get especialesSuperanTotal(): boolean {
+    return this.totalEspeciales > this.totalCupos;
   }
 
   cambiarCuposAsignados(): void {
     this.errors = {};
-    if (this.show_posgrado || this.opcionadosDefinidos) return;
+    if (this.show_posgrado) return;
+    if (!this.distribucionAjustada) this.proponerDistribucionMaxima();
+    if (this.opcionadosDefinidos) return;
     this.formModel.CuposOpcionados = this.totalCupos > 0 ? this.opcionadosSugeridos : null;
+  }
+
+  cambiarDistribucionEspeciales(): void {
+    this.errors = {};
+    this.distribucionAjustada = this.difiereDelMaximo();
+  }
+
+  esEspecialValido(clave: string, maximo: number): boolean {
+    const cantidad = this.distribucionEspeciales[clave];
+    return cantidad !== null && this.esCantidadValida(cantidad) && cantidad <= maximo;
+  }
+
+  get puedeProponerInscritos(): boolean {
+    return CATEGORIAS_ESPECIALES.some(({ clave }) => this.inscritosEspeciales[clave]?.tieneDocumento);
+  }
+
+  proponerSegunInscritos(): void {
+    if (this.loading || !this.acceso.validar('asignar_cupos_proyecto')) return;
+    this.maximosEspeciales.forEach(({ clave, maximo }) => {
+      const categoria = this.inscritosEspeciales[clave];
+      if (categoria?.tieneDocumento) {
+        this.distribucionEspeciales[clave] = Math.min(categoria.conSoporte, maximo);
+      }
+    });
+    this.cambiarDistribucionEspeciales();
+  }
+
+  async cargarInscritosEspeciales(): Promise<void> {
+    const revision = ++this.revisionInscritos;
+    const programaId = Number(this.info_proyectos?.Id);
+    const periodoId = Number(this.info_periodo?.Id);
+    this.inscritosEspeciales = {};
+    this.errorInscritos = false;
+    this.cargandoInscritos = false;
+    if (this.show_posgrado || !programaId || !periodoId) return;
+
+    this.cargandoInscritos = true;
+    try {
+      const respuestaTipos: any = await firstValueFrom(this.parametrosService.get(
+        'parametro?query=Activo:true,TipoParametroId.CodigoAbreviacion:TIP_CUP&limit=0'));
+      const tiposCupo = this.registrosValidos(respuestaTipos);
+      const idsPorClave = new Map(CATEGORIAS_ESPECIALES.map(({ clave, codigo }) => [
+        clave,
+        tiposCupo.filter(tipo => String(tipo.CodigoAbreviacion).trim() === codigo).map(tipo => Number(tipo.Id)),
+      ]));
+      const idsEspeciales = [...idsPorClave.values()].flat();
+
+      let inscripciones: any[] = [];
+      let documentos: any[] = [];
+      let soportes: any[] = [];
+      if (idsEspeciales.length > 0) {
+        [inscripciones, documentos, soportes] = (await Promise.all([
+          firstValueFrom(this.inscripcion.get('inscripcion?query=Activo:true,ProgramaAcademicoId:' + programaId
+            + ',PeriodoId:' + periodoId + ',TipoCupo__in:' + idsEspeciales.join('|') + '&limit=0')),
+          firstValueFrom(this.inscripcion.get('documento_programa?query=Activo:true,ProgramaId:' + programaId
+            + ',PeriodoId:' + periodoId + ',TipoCupo__gt:0&limit=0')),
+          firstValueFrom(this.inscripcion.get('soporte_documento_programa?query=DocumentoProgramaId.Activo:true,InscripcionId.ProgramaAcademicoId:'
+            + programaId + ',InscripcionId.PeriodoId:' + periodoId + ',DocumentoProgramaId.TipoCupo__gt:0&limit=0')),
+        ])).map(respuesta => this.registrosValidos(respuesta));
+      }
+      if (revision !== this.revisionInscritos) return;
+
+      this.inscritosEspeciales = Object.fromEntries(CATEGORIAS_ESPECIALES.map(({ clave }) => {
+        const ids = idsPorClave.get(clave) ?? [];
+        const inscritos = inscripciones.filter(inscripcion => ids.includes(Number(inscripcion.TipoCupo))
+          && inscripcion.EstadoInscripcionId?.CodigoAbreviacion !== ESTADO_INSCRIPCION_SOLICITADA);
+        const conSoporte = inscritos.filter(inscripcion => soportes.some(soporte =>
+          Number(soporte.InscripcionId?.Id) === Number(inscripcion.Id)
+          && Number(soporte.DocumentoProgramaId?.TipoCupo) === Number(inscripcion.TipoCupo)));
+        return [clave, {
+          tieneTipoCupo: ids.length > 0,
+          tieneDocumento: documentos.some(documento => ids.includes(Number(documento.TipoCupo))),
+          inscritos: inscritos.length,
+          conSoporte: conSoporte.length,
+        }];
+      }));
+    } catch {
+      if (revision === this.revisionInscritos) this.errorInscritos = true;
+    } finally {
+      if (revision === this.revisionInscritos) this.cargandoInscritos = false;
+    }
+  }
+
+  private registrosValidos(respuesta: any): any[] {
+    if (respuesta?.Success === false || Number(respuesta?.Status) >= 400) throw new Error('consulta_fallida');
+    const registros = Array.isArray(respuesta) ? respuesta : (respuesta?.Data ?? []);
+    return Array.isArray(registros) ? registros.filter((registro: any) => registro?.Id) : [];
+  }
+
+  private proponerDistribucionMaxima(): void {
+    this.distribucionEspeciales = Object.fromEntries(
+      this.maximosEspeciales.map(({ clave, maximo }) => [clave, maximo]),
+    );
+  }
+
+  private difiereDelMaximo(): boolean {
+    return this.maximosEspeciales.some(({ clave, maximo }) => this.distribucionEspeciales[clave] !== maximo);
+  }
+
+  private cargarDistribucionGuardada(cuposEspeciales: any): void {
+    this.proponerDistribucionMaxima();
+    try {
+      const guardados = typeof cuposEspeciales === 'string' ? JSON.parse(cuposEspeciales) : cuposEspeciales;
+      CATEGORIAS_ESPECIALES.forEach(({ clave }) => {
+        const cantidad = Number(guardados?.[clave] ?? NaN);
+        if (this.esCantidadValida(cantidad)) this.distribucionEspeciales[clave] = cantidad;
+      });
+    } catch {
+      this.proponerDistribucionMaxima();
+    }
+    this.distribucionAjustada = this.difiereDelMaximo();
   }
 
   cambiarCuposOpcionados(): void {
@@ -178,7 +315,8 @@ export class CrudAsignacionCupoComponent implements AfterViewInit {
     private readonly inscripcion: InscripcionService,
     private readonly inscripcionMidService: InscripcionMidService,
     private readonly evaluacionService: EvaluacionInscripcionService,
-    private readonly sgaAdmisionesMid: SgaAdmisionesMid
+    private readonly sgaAdmisionesMid: SgaAdmisionesMid,
+    private readonly parametrosService: ParametrosService
 
   ) {
     this.dataSource = new MatTableDataSource<any>([]);
@@ -211,6 +349,8 @@ export class CrudAsignacionCupoComponent implements AfterViewInit {
           this.dataSource.data = [];
           this.formModel.CuposAsignados = null;
           this.formModel.CuposOpcionados = null;
+          this.distribucionAjustada = false;
+          this.proponerDistribucionMaxima();
           if (this.mostrarAlertaSinCupos && response?.Message) {
             this.popUpManager.showAlert(this.translate.instant('GLOBAL.info'), response.Message);
           }
@@ -226,6 +366,7 @@ export class CrudAsignacionCupoComponent implements AfterViewInit {
         });
         this.formModel.CuposAsignados = this.cuposAdmitidos;
         this.formModel.CuposOpcionados = this.cuposOpcionados;
+        this.cargarDistribucionGuardada(data[0].CuposEspeciales);
         this.dataSource.data = data;
       }),
       catchError(() => {
@@ -249,6 +390,10 @@ export class CrudAsignacionCupoComponent implements AfterViewInit {
       this.errors.CuposOpcionados = this.translate.instant('cupos.error_cupos_opcionados');
       return;
     }
+    if (!this.show_posgrado && (this.especialesSuperanTotal
+      || this.maximosEspeciales.some(({ clave, maximo }) => !this.esEspecialValido(clave, maximo)))) {
+      return;
+    }
 
     this.cuposAdmitidos = cuposAsignados;
     this.cuposOpcionados = this.show_posgrado ? 0 : cuposOpcionados;
@@ -257,7 +402,7 @@ export class CrudAsignacionCupoComponent implements AfterViewInit {
     this.show_listado = true;
 
     const cuposEspeciales = Object.fromEntries(
-      this.maximosEspeciales.map(({ clave, maximo }) => [clave, String(maximo)]),
+      CATEGORIAS_ESPECIALES.map(({ clave }) => [clave, String(this.show_posgrado ? 0 : this.distribucionEspeciales[clave])]),
     );
 
     const payload = {
@@ -480,6 +625,8 @@ export class CrudAsignacionCupoComponent implements AfterViewInit {
       this.soportesPendientes = {};
       this.errors = {};
       this.opcionadosDefinidos = false;
+      this.distribucionAjustada = false;
+      this.distribucionEspeciales = {};
       this.dataSource.data = [];
       this.formModel.CuposAsignados = null;
       this.formModel.CuposOpcionados = null;
@@ -487,6 +634,7 @@ export class CrudAsignacionCupoComponent implements AfterViewInit {
     this.show_posgrado = !!this.info_nivel;
     if (this.autoPrecargaCupos) {
       this.obtenerCupos().subscribe();
+      this.cargarInscritosEspeciales();
     }
   }
 
